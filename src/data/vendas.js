@@ -52,3 +52,16 @@ export function maisVendidos(contas) {
     (a, b) => b.qtd - a.qtd || b.total - a.total || a.nome.localeCompare(b.nome),
   )
 }
+
+// Quanto entrou em cada forma de pagamento (crédito, débito, pix, dinheiro).
+// Contas antigas, sem forma, entram em "Não informado".
+export function totaisPorForma(contas, formas) {
+  const linhas = formas.map((f) => ({ id: f.id, nome: f.nome, contas: 0, total: 0 }))
+  const semForma = { id: 'nenhuma', nome: 'Não informado', contas: 0, total: 0 }
+  for (const conta of contas) {
+    const linha = linhas.find((l) => l.id === conta.forma) ?? semForma
+    linha.contas += 1
+    linha.total += conta.total
+  }
+  return semForma.contas > 0 ? [...linhas, semForma] : linhas
+}

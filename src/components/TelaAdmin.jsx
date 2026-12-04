@@ -2,7 +2,9 @@ import { useState } from 'react'
 import ImagemProduto from './ImagemProduto.jsx'
 import { IconeAbrir, IconeDireita, IconeEsquerda, IconeLixeira } from './Icones.jsx'
 import { AMBIENTES } from '../data/ambientes.js'
-import { contasDoDia, maisVendidos, resumoDasContas } from '../data/vendas.js'
+import ConfigMaquininha from './ConfigMaquininha.jsx'
+import { contasDoDia, maisVendidos, resumoDasContas, totaisPorForma } from '../data/vendas.js'
+import { FORMAS } from '../utils/maquininha.js'
 import { dinheiro } from '../utils/dinheiro.js'
 import { dataCurta, horaDe, inicioDoDia, nomeDoDia, somarDias } from '../utils/tempo.js'
 
@@ -127,6 +129,19 @@ export default function TelaAdmin({ fechamentos, cardapio, agora, onApagar }) {
                 <span className="admin-area-contas">
                   {area.contas} {plural(area.contas, 'conta', 'contas')}
                 </span>
+              </li>
+            ))}
+          </ul>
+
+          {/* quanto entrou no crédito, débito, pix e dinheiro */}
+          <ul className="admin-formas" aria-label="Vendas por forma de pagamento">
+            {totaisPorForma(contas, FORMAS).map((linha) => (
+              <li key={linha.id} className="admin-forma">
+                <span>{linha.nome}</span>
+                <span className="admin-forma-contas">
+                  {linha.contas} {plural(linha.contas, 'conta', 'contas')}
+                </span>
+                <strong>{dinheiro(linha.total)}</strong>
               </li>
             ))}
           </ul>
@@ -287,6 +302,8 @@ export default function TelaAdmin({ fechamentos, cardapio, agora, onApagar }) {
           </section>
         </>
       )}
+
+      <ConfigMaquininha />
 
       <p className="dica">As vendas ficam salvas só neste celular.</p>
     </main>

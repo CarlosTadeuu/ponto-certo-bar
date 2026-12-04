@@ -56,6 +56,40 @@ O que mudou do Figma para o app:
 - **Funciona no celular como app:** abra no navegador e use
   "Adicionar à tela inicial".
 
+
+## Maquininha do Mercado Pago (Point)
+
+Ao fechar a conta, você escolhe **Crédito, Débito, Pix ou Dinheiro**.
+Crédito, débito e Pix vão sozinhos para a maquininha (no Pix ela mostra o
+QR Code). A conta fecha sozinha quando o cliente paga. Dinheiro fecha direto.
+
+Como funciona por dentro:
+
+```
+celular (app)  →  /api na Vercel (guarda a chave secreta)  →  Mercado Pago  →  maquininha
+```
+
+| Arquivo | O que faz |
+|---|---|
+| `api/_mercadopago.js` | confere a senha do app e chama o Mercado Pago |
+| `api/maquininhas.js` | lista as maquininhas Point da conta |
+| `api/maquininha-pdv.js` | põe a maquininha no "modo PDV" (recebe cobranças do app) |
+| `api/cobrar.js` | manda a cobrança (crédito, débito ou Pix) |
+| `api/cobranca.js` | vê se já foi paga, ou cancela |
+| `src/utils/maquininha.js` | o lado do celular que chama essas funções |
+
+**Configurar (uma vez só):**
+1. No Mercado Pago Developers, crie uma aplicação e copie o **Access Token de produção**.
+2. Na Vercel: projeto → Settings → Environment Variables. Crie:
+   - `MP_ACCESS_TOKEN` = o Access Token
+   - `SENHA_DO_APP` = uma senha que você inventar
+3. Faça um novo deploy (Deployments → ⋯ → Redeploy).
+4. No app: aba **Admin** → Maquininha Mercado Pago → digite a senha →
+   Procurar → Ativar modo PDV (se precisar) → reinicie a maquininha → Usar esta.
+
+> ⚠️ A chave do Mercado Pago **nunca** vai no código nem no GitHub: fica só na Vercel.
+> As funções `/api` não rodam com `npm run dev`; para testar no computador use `npx vercel dev`.
+
 ## Tecnologias
 
 - **React 19** e **Vite**

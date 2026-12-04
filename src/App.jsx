@@ -123,7 +123,7 @@ export default function App() {
     mudarMesa(area, id, (mesa) => ({ ...mesa, pessoas: Math.min(12, Math.max(1, mesa.pessoas + diferenca)) }))
   }
 
-  function pagar({ total, taxa }) {
+  function pagar({ total, taxa, forma, cobrancaId }) {
     const { area, id } = mesaAberta
     const amb = AMBIENTES.find((a) => a.id === area)
     const lugar = amb.lugares.find((l) => l.id === id)
@@ -144,6 +144,8 @@ export default function App() {
       subtotal: arredondar(totalDoPedido(itens)),
       taxa: arredondar(taxa),
       total: arredondar(total),
+      forma: forma ?? null, // credito, debito, pix ou dinheiro
+      cobrancaId: cobrancaId ?? null, // id da cobrança no Mercado Pago (se foi na maquininha)
       fechadoEm: Date.now(),
     }
     // guarda as últimas 2000 contas (mais de um mês de bar)

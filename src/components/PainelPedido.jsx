@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Folha from './Folha.jsx'
 import Contador from './Contador.jsx'
 import CampoPreco from './CampoPreco.jsx'
@@ -8,9 +8,10 @@ import { IconeDesfazer, IconeFechar, IconeLupa } from './Icones.jsx'
 import { categoriasParaFiltro } from '../data/cardapio.js'
 import { almocoDoDia } from '../data/almoco.js'
 import { PRATO_DO_DIA } from '../data/sprites.js'
-import { dinheiro, metade, quantidadeDeItens, totalDoPedido } from '../utils/dinheiro.js'
+import { arredondar, dinheiro, metade, quantidadeDeItens, totalDoPedido } from '../utils/dinheiro.js'
 import { haQuantoTempo } from '../utils/tempo.js'
 import { combinaComBusca } from '../utils/texto.js'
+import { FORMAS, NAO_PAGO, PAGO, chamarApi, maquininhaSalva } from '../utils/maquininha.js'
 
 // Janela da mesa: o pedido, o cardápio para adicionar e o fechamento da conta
 export default function PainelPedido({
@@ -31,6 +32,9 @@ export default function PainelPedido({
   const [fechandoConta, setFechandoConta] = useState(false)
   const [servico, setServico] = useState(false)
   const [dividirPor, setDividirPor] = useState(mesa.pessoas)
+  const [forma, setForma] = useState(null) // 'credito' | 'debito' | 'pix' | 'dinheiro'
+  // cobrança na maquininha: null | { fase: 'enviando' | 'esperando' | 'erro', id?, mensagem? }
+  const [cobranca, setCobranca] = useState(null)
 
   const ocupada = mesa.pedidos.length > 0
   const itens = quantidadeDeItens(mesa.pedidos)
@@ -39,14 +43,106 @@ export default function PainelPedido({
   const totalFinal = subtotal + taxa
   const nome = `${ambiente.tipo} ${lugar.id}`
 
-  const rodape = fechandoConta ? (
-    <div className="rodape-botoes">
-      <button type="button" className="botao-secundario" onClick={() => setFechandoConta(false)}>
-        Voltar
+  // ── Maquininha ──
+  const maquininha = maquininhaSalva()
+  const vaiNaMaquininha = forma !== null && forma !== 'dinheiro' && maquininha !== null
+  const esperando = cobranca?.fase === 'enviando' || cobranca?.fase === 'esperando'
+
+  const fecharComo = (cobrancaId) => onPagar({ total: totalFinal, taxa, forma, cobrancaId })
+
+  // 1. manda a cobrança para a maquininha
+  async function cobrar() {
+    setCobranca({ fase: 'enviando' })
+    try {
+      const resposta = await chamarApi('/api/cobrar', {
+        metodo: 'POST',
+        corpo: {
+          terminalId: maquininha.terminalId,
+          valor: arredondar(totalFinal),
+          forma,
+          referencia: `${ambiente.id}-${lugar.id}-${Date.now()}`,
+        },
+      })
+      setCobranca({ fase: 'esperando', id: resposta.id })
+    } catch (erro) {
+      setCobranca({ fase: 'erro', mensagem: erro.message })
+    }
+  }
+
+  // 2. enquanto espera, pergunta a cada 2,5 segundos se o cliente já pagou
+  useEffect(() => {
+    if (cobranca?.fase !== 'esperando') return
+    const id = cobranca.id
+    const timer = setInterval(async () => {
+      try {
+        const { status } = await chamarApi(`/api/cobranca?id=${id}`)
+        if (status === PAGO) {
+          clearInterval(timer)
+          onPagar({ total: totalFinal, taxa, forma, cobrancaId: id })
+        } else if (NAO_PAGO.includes(status)) {
+          clearInterval(timer)
+          setCobranca({ fase: 'erro', mensagem: 'O pagamento não foi feito na maquininha.' })
+        }
+      } catch {
+        // internet falhou um instante: tenta de novo na próxima volta
+      }
+    }, 2500)
+    return () => clearInterval(timer)
+  }, [cobranca, forma, onPagar, taxa, totalFinal])
+
+  // 3. desiste da cobrança (ela some da maquininha)
+  async function cancelarCobranca() {
+    const id = cobranca?.id
+    setCobranca(null)
+    if (id) await chamarApi(`/api/cobranca?id=${id}&acao=cancelar`, { metodo: 'POST' }).catch(() => {})
+  }
+
+  let botaoPrincipal
+  if (esperando) {
+    botaoPrincipal = (
+      <button type="button" className="botao-principal" disabled>
+        {cobranca.fase === 'enviando' ? 'Enviando…' : 'Esperando o cliente…'}
       </button>
-      <button type="button" className="botao-principal" onClick={() => onPagar({ total: totalFinal, taxa })}>
+    )
+  } else if (forma === null) {
+    botaoPrincipal = (
+      <button type="button" className="botao-principal" disabled>
+        Escolha como vai pagar
+      </button>
+    )
+  } else if (vaiNaMaquininha) {
+    botaoPrincipal = (
+      <button type="button" className="botao-principal" onClick={cobrar}>
+        {cobranca?.fase === 'erro' ? 'Cobrar de novo' : 'Cobrar na maquininha'}
+      </button>
+    )
+  } else {
+    botaoPrincipal = (
+      <button type="button" className="botao-principal" onClick={() => fecharComo()}>
         Confirmar pagamento
       </button>
+    )
+  }
+
+  const rodape = fechandoConta ? (
+    <div className="rodape-botoes">
+      {esperando ? (
+        <button type="button" className="botao-secundario" onClick={cancelarCobranca}>
+          Cancelar cobrança
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="botao-secundario"
+          onClick={() => {
+            setFechandoConta(false)
+            setCobranca(null)
+          }}
+        >
+          Voltar
+        </button>
+      )}
+      {botaoPrincipal}
     </div>
   ) : (
     <div className="rodape-pedido">
@@ -85,6 +181,15 @@ export default function PainelPedido({
           onServico={setServico}
           dividirPor={dividirPor}
           onDividir={(delta) => setDividirPor((n) => Math.min(20, Math.max(1, n + delta)))}
+          forma={forma}
+          onForma={(nova) => {
+            setForma(nova)
+            setCobranca(null)
+          }}
+          travado={esperando}
+          temMaquininha={maquininha !== null}
+          cobranca={cobranca}
+          onConfirmarSemMaquininha={() => fecharComo()}
         />
       ) : (
         <>
@@ -292,7 +397,22 @@ function EscolherProdutos({ cardapio, categorias, pedidos, agora, onAdicionar })
 }
 
 // Resumo final: serviço de 10% e divisão da conta
-function FecharConta({ itens, subtotal, taxa, total, servico, onServico, dividirPor, onDividir }) {
+function FecharConta({
+  itens,
+  subtotal,
+  taxa,
+  total,
+  servico,
+  onServico,
+  dividirPor,
+  onDividir,
+  forma,
+  onForma,
+  travado,
+  temMaquininha,
+  cobranca,
+  onConfirmarSemMaquininha,
+}) {
   return (
     <div className="fechar-conta">
       <div className="conta-linha">
@@ -303,7 +423,12 @@ function FecharConta({ itens, subtotal, taxa, total, servico, onServico, dividir
       </div>
       <label className="conta-linha conta-servico">
         <span>
-          <input type="checkbox" checked={servico} onChange={(evento) => onServico(evento.target.checked)} />
+          <input
+            type="checkbox"
+            checked={servico}
+            disabled={travado}
+            onChange={(evento) => onServico(evento.target.checked)}
+          />
           Serviço (10%)
         </span>
         <span>{dinheiro(taxa)}</span>
@@ -325,6 +450,53 @@ function FecharConta({ itens, subtotal, taxa, total, servico, onServico, dividir
       <p className="texto-suave">
         {dividirPor > 1 ? `${dinheiro(total / dividirPor)} para cada um` : 'Uma pessoa paga tudo.'}
       </p>
+
+      {/* como o cliente vai pagar */}
+      <p className="marcador conta-rotulo">Forma de pagamento</p>
+      <div className="formas" role="radiogroup" aria-label="Forma de pagamento">
+        {FORMAS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            role="radio"
+            aria-checked={forma === f.id}
+            className={forma === f.id ? 'forma ativa' : 'forma'}
+            disabled={travado}
+            onClick={() => onForma(f.id)}
+          >
+            {f.nome}
+          </button>
+        ))}
+      </div>
+
+      {forma && forma !== 'dinheiro' && !temMaquininha && (
+        <p className="texto-suave">
+          Maquininha não ligada ao app: passe o valor nela e toque em Confirmar. (Para ligar, veja a aba Admin.)
+        </p>
+      )}
+      {forma === 'pix' && temMaquininha && !cobranca && (
+        <p className="texto-suave">A maquininha vai mostrar o QR Code do Pix para o cliente.</p>
+      )}
+
+      {cobranca && (
+        <div className={cobranca.fase === 'erro' ? 'aviso-cobranca erro' : 'aviso-cobranca'} role="status">
+          {cobranca.fase === 'enviando' && <p>Mandando {dinheiro(total)} para a maquininha…</p>}
+          {cobranca.fase === 'esperando' && (
+            <p>
+              Cobrança na maquininha. Se ela não aparecer sozinha, toque em <strong>Cobrar</strong> na tela da
+              maquininha. A conta fecha sozinha quando o cliente pagar.
+            </p>
+          )}
+          {cobranca.fase === 'erro' && (
+            <>
+              <p>{cobranca.mensagem}</p>
+              <button type="button" className="botao-linha" onClick={onConfirmarSemMaquininha}>
+                Recebi de outro jeito, fechar a conta
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }
