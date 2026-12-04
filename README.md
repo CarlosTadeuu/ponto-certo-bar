@@ -73,7 +73,7 @@ celular (app)  →  /api na Vercel (guarda a chave secreta)  →  Mercado Pago  
 |---|---|
 | `api/_mercadopago.js` | confere a senha do app e chama o Mercado Pago |
 | `api/maquininhas.js` | lista as maquininhas Point da conta |
-| `api/maquininha-pdv.js` | põe a maquininha no "modo PDV" (recebe cobranças do app) |
+| `api/maquininha-modo.js` | troca o modo: **PDV** (só recebe do app) ou **normal** (digita na maquininha) |
 | `api/cobrar.js` | manda a cobrança (crédito, débito ou Pix) |
 | `api/cobranca.js` | vê se já foi paga, ou cancela |
 | `src/utils/maquininha.js` | o lado do celular que chama essas funções |
@@ -85,7 +85,11 @@ celular (app)  →  /api na Vercel (guarda a chave secreta)  →  Mercado Pago  
    - `SENHA_DO_APP` = uma senha que você inventar
 3. Faça um novo deploy (Deployments → ⋯ → Redeploy).
 4. No app: aba **Admin** → Maquininha Mercado Pago → digite a senha →
-   Procurar → Ativar modo PDV (se precisar) → reinicie a maquininha → Usar esta.
+   Procurar → Ativar modo app (se precisar) → reinicie a maquininha → Usar esta.
+
+> No **modo app (PDV)** a maquininha **não aceita valor digitado**: só recebe as
+> cobranças do app. Para digitar de novo (ex.: internet caiu), vá em Admin →
+> **Modo normal** e reinicie a maquininha. Toda troca de modo pede reiniciar.
 
 > ⚠️ A chave do Mercado Pago **nunca** vai no código nem no GitHub: fica só na Vercel.
 > As funções `/api` não rodam com `npm run dev`; para testar no computador use `npx vercel dev`.

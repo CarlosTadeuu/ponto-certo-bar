@@ -25,12 +25,17 @@ export default function ConfigMaquininha() {
     setCarregando(false)
   }
 
-  async function ativarPdv(terminalId) {
+  // PDV = só recebe cobranças do app · STANDALONE = modo normal (digita na maquininha)
+  async function trocarModo(terminalId, modo) {
     setMensagem('')
     try {
-      await chamarApi('/api/maquininha-pdv', { metodo: 'POST', corpo: { terminalId }, senha })
-      setMensagem('Pronto! Reinicie a maquininha para ela entrar no modo PDV.')
-      setLista((atual) => atual.map((m) => (m.id === terminalId ? { ...m, modo: 'PDV' } : m)))
+      await chamarApi('/api/maquininha-modo', { metodo: 'POST', corpo: { terminalId, modo }, senha })
+      setMensagem(
+        modo === 'PDV'
+          ? 'Pronto! Agora REINICIE a maquininha: ela vai receber as cobranças do app.'
+          : 'Pronto! Agora REINICIE a maquininha: ela volta a aceitar valor digitado.',
+      )
+      setLista((atual) => atual?.map((m) => (m.id === terminalId ? { ...m, modo } : m)) ?? atual)
     } catch (erro) {
       setMensagem(erro.message)
     }
@@ -44,12 +49,30 @@ export default function ConfigMaquininha() {
       </div>
 
       {salva && (
-        <p className="admin-nota">
-          Usando a maquininha <strong>…{salva.terminalId.slice(-8)}</strong>.{' '}
-          <button type="button" className="botao-texto" onClick={() => setSalva(null)}>
-            Desligar
-          </button>
-        </p>
+        <>
+          <p className="admin-nota">
+            Usando a maquininha <strong>…{salva.terminalId.slice(-8)}</strong>.{' '}
+            <button type="button" className="botao-texto" onClick={() => setSalva(null)}>
+              Desligar
+            </button>
+          </p>
+          <div className="modos-maquininha">
+            <button type="button" className="botao-secundario" onClick={() => trocarModo(salva.terminalId, 'PDV')}>
+              Modo app
+            </button>
+            <button
+              type="button"
+              className="botao-secundario"
+              onClick={() => trocarModo(salva.terminalId, 'STANDALONE')}
+            >
+              Modo normal
+            </button>
+          </div>
+          <p className="admin-nota">
+            <strong>Modo app:</strong> a maquininha só recebe as cobranças do app. <strong>Modo normal:</strong> dá
+            para digitar o valor nela, como antes. Depois de trocar, reinicie a maquininha.
+          </p>
+        </>
       )}
 
       <label className="campo">
@@ -70,11 +93,11 @@ export default function ConfigMaquininha() {
         <div key={m.id} className="maquininha-item">
           <p>
             <strong>…{m.id.slice(-8)}</strong>
-            <span className="admin-nota"> · modo {m.modo === 'PDV' ? 'PDV ✓' : m.modo}</span>
+            <span className="admin-nota"> · {m.modo === 'PDV' ? 'modo app ✓' : 'modo normal'}</span>
           </p>
           {m.modo !== 'PDV' ? (
-            <button type="button" className="botao-linha" onClick={() => ativarPdv(m.id)}>
-              Ativar modo PDV
+            <button type="button" className="botao-linha" onClick={() => trocarModo(m.id, 'PDV')}>
+              Ativar modo app
             </button>
           ) : (
             <button
