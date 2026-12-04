@@ -1,0 +1,142 @@
+# 🍺 Ponto Certo Bar — app de pedidos
+
+App para celular que organiza os pedidos do **Ponto Certo Bar**, em Belo Horizonte.
+O bar aparece visto de cima, em pixel art (no estilo Habbo), com as três áreas:
+**6 mesas na calçada**, **5 mesas no salão** e **3 lugares no balcão**.
+
+Toque numa mesa para abrir o pedido. Quando a mesa tem pedido, os clientes
+aparecem sentados e as comidas e bebidas aparecem em cima dela.
+
+🔗 **App no ar:** _link da Vercel_
+
+> Feito com React 19 + Vite. Sem back-end: tudo fica salvo no próprio celular.
+
+---
+
+## Do Figma para o código
+
+O layout nasceu no Figma. As cenas em pixel art de cada área foram a base
+de tudo: o app usa essas mesmas imagens e desenha por cima os clientes,
+os pedidos e os botões das mesas.
+
+| | Externa | Interna | Balcão | Cardápio |
+|---|---|---|---|---|
+| **Figma** | <img src="docs/figma/01-externa.png" width="170"> | <img src="docs/figma/02-interna.png" width="170"> | <img src="docs/figma/03-balcao.png" width="170"> | <img src="docs/figma/04-cardapio.png" width="170"> |
+
+O que mudou do Figma para o app:
+
+- **"Boteco do Bairro"** virou **Ponto Certo Bar**.
+- A parte de **apresentação** embaixo da cena virou um **resumo útil**:
+  mesas ocupadas, total em aberto e quanto já foi fechado no dia.
+- A placa de giz da calçada mostra o **almoço do dia**, que muda sozinho
+  pelo calendário (domingo e segunda: tropeiro, sábado: feijoada...).
+- O salão ganhou a **5ª mesa** e o balcão ficou com **3 lugares**.
+- Entraram uma **5ª aba (Admin)** e os ícones dos produtos em pixel art,
+  desenhados no mesmo estilo das cenas.
+
+## O app pronto
+
+| Calçada | Pedido da mesa | Busca | Cardápio | Admin |
+|---|---|---|---|---|
+| <img src="docs/app/01-externa.png" width="160"> | <img src="docs/app/02-mesa-adicionar.png" width="160"> | <img src="docs/app/03-busca.png" width="160"> | <img src="docs/app/04-cardapio.png" width="160"> | <img src="docs/app/05-admin.png" width="160"> |
+
+## O que o app faz
+
+- **Mesas:** abrir pedido, somar e tirar itens, meia porção, mudar o preço de
+  um item, número de pessoas, serviço de 10% e divisão da conta.
+- **Cardápio:** os 80 produtos do bar em 6 categorias (Cervejas, Doses e drinks,
+  Sem álcool, Porções, Pratos e caldos, Café e lanches). Dá para criar
+  categorias, trocar foto, nome e preço.
+- **Busca:** na mesa, digite parte do nome, sem acento mesmo
+  ("pao" acha Pão de Queijo).
+- **Preço estilo banco:** os números entram pela direita (1 → 0,01 → 0,10 → 1,00).
+- **Admin:** total vendido no dia, média por conta, vendas por área,
+  os 5 mais vendidos (e "ver todos"), cada conta item por item e o botão
+  para apagar vendas, com "Desfazer".
+- **Funciona no celular como app:** abra no navegador e use
+  "Adicionar à tela inicial".
+
+## Tecnologias
+
+- **React 19** e **Vite**
+- **CSS puro**, com as cores e tamanhos copiados do Figma
+- **Pixel art feita com texto:** cada desenho é uma lista de letras, e cada
+  letra é a cor de um pixel (veja `src/data/sprites.js`)
+- **localStorage** para guardar mesas, cardápio e vendas
+
+## Como rodar no VS Code
+
+Abra a pasta no VS Code, abra o terminal (Ctrl + ') e digite:
+
+```bash
+npm install
+npm run dev
+```
+
+O terminal mostra dois endereços:
+
+- `Local` → abra no navegador do computador
+- `Network` → abra no navegador do celular (o celular precisa estar no mesmo Wi-Fi)
+
+## Onde fica cada coisa
+
+```
+src/
+├── main.jsx               liga o React na página e carrega as fontes
+├── App.jsx                o "cérebro": guarda as mesas, o cardápio e as ações
+├── styles.css             cores e tamanhos (copiados do Figma)
+├── components/
+│   ├── Cabecalho.jsx      topo: "01 / NA CALÇADA" e o nome do bar
+│   ├── Cena.jsx           o desenho da área + clientes + comidas + botões das mesas
+│   ├── ResumoArea.jsx     embaixo do desenho: total em aberto e mesas ocupadas
+│   ├── Navegacao.jsx      barra de baixo (Externa, Interna, Balcão, Cardápio, Admin)
+│   ├── PainelPedido.jsx   janela da mesa: pedido, adicionar itens, fechar conta
+│   ├── TelaCardapio.jsx   tela 04 do Figma (lista de produtos)
+│   ├── EditorProduto.jsx  formulário de novo produto / editar produto
+│   ├── GerenciarCategorias.jsx  criar, renomear, ordenar e excluir categorias
+│   ├── TelaAdmin.jsx      tela 05: vendas do dia, mais vendidos e apagar vendas
+│   ├── PixelSprite.jsx    desenha a pixel art feita com texto
+│   ├── CampoDinheiro.jsx  campo de preço estilo banco (os números entram pela direita)
+│   └── ...                peças pequenas (Folha, Contador, CampoPreco...)
+├── data/
+│   ├── ambientes.js       as 3 áreas e o NOME DO BAR
+│   ├── lugares.js         onde fica cada mesa no desenho (coordenadas)
+│   ├── cardapio.js        cardápio real do bar e as 6 categorias
+│   ├── almoco.js          almoço de cada dia da semana (placa e Prato do dia)
+│   ├── pedido.js          como um produto vira um item do pedido
+│   ├── mesas.js           mesas vazias e mesas de exemplo
+│   ├── vendas.js          contas do dia, somas e ranking dos mais vendidos
+│   └── sprites.js         pixel art dos produtos e dos clientes
+├── hooks/
+│   ├── useSalvo.js        igual ao useState, mas salva no navegador
+│   └── useAgora.js        relógio que se atualiza sozinho
+└── utils/                 funções de dinheiro, tempo, texto (busca), foto e id
+```
+
+## Coisas fáceis de mudar
+
+- **Nome do bar:** `NOME_DO_BAR` em `src/data/ambientes.js`
+- **Cardápio e categorias da primeira vez:** `src/data/cardapio.js`
+  (depois, tudo se muda pelo próprio app, na aba Cardápio)
+- **Cores:** as variáveis no começo de `src/styles.css`
+- **Desenhos:** cada letra em `src/data/sprites.js` é um pixel (veja a `PALETA`)
+- **Almoço de cada dia:** `src/data/almoco.js` (a placa e o Prato do dia leem daqui)
+- **Posição e número de uma mesa:** `src/data/lugares.js`
+  (na calçada, as ímpares 1, 3 e 5 ficam do lado direito)
+
+## Bom saber
+
+- Os pedidos e as vendas ficam salvos só no navegador do aparelho (localStorage).
+  O app guarda as últimas 2000 contas fechadas.
+- O cardápio fica salvo na chave `pontocerto:cardapio-v2`. Na primeira vez,
+  o app junta o cardápio de verdade com os produtos que você tinha criado
+  (ou mudado) no cardápio de exemplo antigo.
+  Para dois celulares verem as mesmas mesas, o próximo passo é um back-end
+  (por exemplo Node + banco de dados) — ótimo exercício para virar full stack.
+- As cenas em pixel art vieram do Figma. A 5ª mesa do salão
+  (`mesa-extra.png`) foi copiada de outra mesa do próprio desenho, e o texto
+  antigo da placa da calçada foi apagado para o app escrever o almoço do dia.
+- Fontes: Pixelify Sans, Inter, Silkscreen e Jersey 10 (todas com licença livre OFL).
+  No Pixelify Sans os números se confundem (3, 8, 6, 2...) e o C parece um O.
+  Por isso os números vêm da Jersey 10 e o C vem da Silkscreen (ver o começo
+  do `styles.css`). A placa de giz também usa a Jersey 10.
