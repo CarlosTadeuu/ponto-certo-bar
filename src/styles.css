@@ -2142,3 +2142,70 @@ button:disabled {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+/* ── Banco de dados: bolinha no topo ───────────────────────── */
+.cabecalho-hora {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--suave);
+}
+
+.sync-ok {
+  background: #6cbf45;
+}
+
+.sync-enviando {
+  background: var(--amarelo);
+  animation: piscar 1s ease-in-out infinite alternate;
+}
+
+.sync-sem-internet,
+.sync-erro {
+  background: #ff6b55;
+}
+
+@keyframes piscar {
+  to {
+    opacity: 0.3;
+  }
+}
+
+.erro-texto {
+  color: #ff8a73;
+}
+
+/* ── Valor avulso (janela da mesa) ─────────────────────────── */
+.botao-avulso {
+  min-height: 48px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--tracejado);
+  border-radius: var(--raio-cartao);
+  background: transparent;
+  color: var(--amarelo);
+  font: 700 14px/1.2 var(--fonte);
+}
+
+.botao-avulso span {
+  font: 500 11px/1.2 var(--fonte);
+  color: var(--suave);
+}
+
+.avulso {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px dashed var(--amarelo);
+  border-radius: var(--raio-cartao);
+}

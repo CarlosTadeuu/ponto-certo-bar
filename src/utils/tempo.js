@@ -53,3 +53,11 @@ export function nomeDoDia(dia, agora = Date.now()) {
   if (mesmoDia(dia, somarDias(agora, -1))) return 'Ontem'
   return dataCurta(dia)
 }
+
+// "2026-12-04": o dia no horário daqui (usado como nome da gaveta de vendas no banco)
+export function chaveDoDia(data) {
+  const d = new Date(data)
+  const mes = String(d.getMonth() + 1).padStart(2, '0')
+  const dia = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${mes}-${dia}`
+}

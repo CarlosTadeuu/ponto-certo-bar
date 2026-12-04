@@ -42,7 +42,7 @@ O que mudou do Figma para o app:
 
 ## O que o app faz
 
-- **Mesas:** abrir pedido, somar e tirar itens, meia porção, mudar o preço de
+- **Mesas:** abrir pedido, somar e tirar itens, meia porção, **valor avulso** (ex.: meia porção de fritas, R$ 9,00), mudar o preço de
   um item, número de pessoas, serviço de 10% e divisão da conta.
 - **Cardápio:** os 80 produtos do bar em 6 categorias (Cervejas, Doses e drinks,
   Sem álcool, Porções, Pratos e caldos, Café e lanches). Dá para criar
@@ -56,6 +56,43 @@ O que mudou do Figma para o app:
 - **Funciona no celular como app:** abra no navegador e use
   "Adicionar à tela inicial".
 
+
+
+## Banco de dados (os dois celulares iguais)
+
+Com o banco ligado, **mesas, cardápio, preços e vendas** ficam iguais em todos os
+celulares conectados. O banco é o **Upstash Redis** (grátis: 256 MB e 500 mil
+comandos por mês), criado pela própria Vercel.
+
+Como a sincronização funciona (`src/hooks/useBanco.js`):
+
+1. O celular continua guardando tudo nele, então o app abre rápido e aguenta a internet piscando.
+2. Cada mudança entra numa **fila** e vai para o banco, uma de cada vez. Sem internet, a fila espera.
+3. A cada 5 s (com movimento) ou 15 s (parado) o app pergunta ao banco se algo mudou: são só
+   uns **contadores**, bem barato. Se mudou, ele baixa a parte nova. Com a tela apagada, não pergunta.
+4. Se os dois celulares mexem na **mesma mesa** ao mesmo tempo, o banco avisa (conflito 409) e
+   o app refaz a mudança em cima da versão nova. Nenhum pedido se perde.
+5. Cada mudança tem um número único: se a resposta se perder, o app não conta duas vezes.
+
+| Arquivo | O que faz |
+|---|---|
+| `api/_banco.js` | abre o banco e salva "só se ninguém mudou antes" (script Lua) |
+| `api/_seguranca.js` | confere a senha do app em todas as funções |
+| `api/sync.js` | os contadores de mudança (o app pergunta isto toda hora) |
+| `api/mesas.js` | baixa todas as mesas / salva uma mesa |
+| `api/cardapio.js` | baixa / salva o cardápio e as categorias |
+| `api/vendas.js` | vendas por dia: baixar, salvar e apagar |
+| `api/iniciar.js` | o primeiro celular manda os dados dele para o banco vazio |
+
+**Criar o banco (uma vez só):**
+1. Na Vercel, abra o projeto → **Storage** → **Create Database** → **Upstash for Redis** → plano **Free**.
+2. Conecte o banco ao projeto **ponto-certo-bar** (a Vercel cria `KV_REST_API_URL` e `KV_REST_API_TOKEN`).
+3. Faça um novo deploy (Deployments → ⋯ → Redeploy).
+4. No celular com os preços certos: **Admin → Senha do app → Banco de dados → Conectar →
+   Sim, enviar os dados deste celular**.
+5. Nos outros celulares: **Admin → Senha do app → Conectar** (eles baixam do banco).
+
+A bolinha ao lado da hora mostra o banco: 🟢 sincronizado · 🟡 enviando · 🔴 sem internet.
 
 ## Maquininha do Mercado Pago (Point)
 
@@ -164,8 +201,9 @@ src/
 
 ## Bom saber
 
-- Os pedidos e as vendas ficam salvos só no navegador do aparelho (localStorage).
-  O app guarda as últimas 2000 contas fechadas.
+- Sem o banco ligado, os pedidos e as vendas ficam só no navegador do aparelho (localStorage).
+  Com o banco ligado, o localStorage vira uma cópia rápida e o banco é quem manda.
+  O app guarda as últimas 2000 contas fechadas no celular.
 - O cardápio fica salvo na chave `pontocerto:cardapio-v2`. Na primeira vez,
   o app junta o cardápio de verdade com os produtos que você tinha criado
   (ou mudado) no cardápio de exemplo antigo.

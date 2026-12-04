@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Folha from './Folha.jsx'
 import Contador from './Contador.jsx'
 import CampoPreco from './CampoPreco.jsx'
+import CampoDinheiro from './CampoDinheiro.jsx'
 import ImagemProduto from './ImagemProduto.jsx'
 import FiltroCategorias from './FiltroCategorias.jsx'
 import { IconeDesfazer, IconeFechar, IconeLupa } from './Icones.jsx'
@@ -22,6 +23,7 @@ export default function PainelPedido({
   categorias,
   agora,
   onAdicionar,
+  onAvulso,
   onQuantidade,
   onPreco,
   onPessoas,
@@ -251,6 +253,7 @@ export default function PainelPedido({
               pedidos={mesa.pedidos}
               agora={agora}
               onAdicionar={onAdicionar}
+              onAvulso={onAvulso}
             />
           )}
         </>
@@ -301,9 +304,60 @@ function LinhaPedido({ linha, foto, onQuantidade, onPreco }) {
   )
 }
 
+// Valor avulso: escreve o que é e quanto custa (ex.: meia porção de fritas, R$ 9,00)
+function ValorAvulso({ onAdicionar }) {
+  const [aberto, setAberto] = useState(false)
+  const [nome, setNome] = useState('')
+  const [centavos, setCentavos] = useState(0)
+
+  if (!aberto) {
+    return (
+      <button type="button" className="botao-avulso" onClick={() => setAberto(true)}>
+        <strong>+ Valor avulso</strong>
+        <span>meia porção, outro preço…</span>
+      </button>
+    )
+  }
+
+  function adicionar() {
+    onAdicionar({ nome: nome.trim() || 'Valor avulso', preco: centavos / 100 })
+    setNome('')
+    setCentavos(0)
+    setAberto(false)
+  }
+
+  return (
+    <div className="avulso">
+      <p className="marcador">Valor avulso</p>
+      <label className="campo">
+        <span>O que é</span>
+        <input
+          value={nome}
+          onChange={(evento) => setNome(evento.target.value)}
+          placeholder="Ex.: meia porção de fritas"
+          maxLength={60}
+          autoComplete="off"
+        />
+      </label>
+      <div className="campo">
+        <span>Valor</span>
+        <CampoDinheiro className="campo-com-prefixo" centavos={centavos} onMudar={setCentavos} rotulo="Valor" />
+      </div>
+      <div className="confirmar-botoes">
+        <button type="button" className="botao-secundario" onClick={() => setAberto(false)}>
+          Cancelar
+        </button>
+        <button type="button" className="botao-principal" disabled={centavos === 0} onClick={adicionar}>
+          Pôr na mesa
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // Grade com os produtos do cardápio: cada toque soma 1 no pedido.
 // Dá para achar o produto pela categoria OU digitando o nome na busca.
-function EscolherProdutos({ cardapio, categorias, pedidos, agora, onAdicionar }) {
+function EscolherProdutos({ cardapio, categorias, pedidos, agora, onAdicionar, onAvulso }) {
   const [categoria, setCategoria] = useState('Todos')
   const [busca, setBusca] = useState('')
   // na mesa só aparecem as categorias que têm produto
@@ -327,6 +381,8 @@ function EscolherProdutos({ cardapio, categorias, pedidos, agora, onAdicionar })
 
   return (
     <div className="escolher-produtos">
+      <ValorAvulso onAdicionar={onAvulso} />
+
       <div className="busca">
         <IconeLupa />
         <input

@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ImagemProduto from './ImagemProduto.jsx'
 import { IconeAbrir, IconeDireita, IconeEsquerda, IconeLixeira } from './Icones.jsx'
 import { AMBIENTES } from '../data/ambientes.js'
+import ConfigBanco from './ConfigBanco.jsx'
+import ConfigSenha from './ConfigSenha.jsx'
 import ConfigMaquininha from './ConfigMaquininha.jsx'
 import { contasDoDia, maisVendidos, resumoDasContas, totaisPorForma } from '../data/vendas.js'
 import { FORMAS } from '../utils/maquininha.js'
+import { salvarSenha, senhaSalva } from '../utils/servidor.js'
 import { dinheiro } from '../utils/dinheiro.js'
 import { dataCurta, horaDe, inicioDoDia, nomeDoDia, somarDias } from '../utils/tempo.js'
 
@@ -16,11 +19,12 @@ const plural = (n, uma, varias) => (n === 1 ? uma : varias)
 // Tela 05: o caixa do dia.
 // Mostra quanto vendeu, o que mais saiu, cada conta fechada
 // (item por item) e o botão para apagar vendas.
-export default function TelaAdmin({ fechamentos, cardapio, agora, onApagar }) {
+export default function TelaAdmin({ fechamentos, cardapio, agora, onApagar, banco, dadosDesteCelular }) {
   // ── 1. O que a tela lembra ──
   const [diasAtras, setDiasAtras] = useState(0) // 0 = hoje, 1 = ontem, 2 = anteontem...
   const [vendoTodos, setVendoTodos] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
+  const [senha, setSenha] = useState(senhaSalva()) // a senha do app, salva neste celular
 
   // ── 2. Contas e números do dia escolhido ──
   const dia = somarDias(inicioDoDia(agora), -diasAtras)
@@ -39,8 +43,18 @@ export default function TelaAdmin({ fechamentos, cardapio, agora, onApagar }) {
   })
 
   // não deixa voltar para antes da primeira venda guardada
-  const primeiroDia =
-    fechamentos.length > 0 ? inicioDoDia(Math.min(...fechamentos.map((conta) => conta.fechadoEm))) : dia
+  // (com o banco ligado, as vendas antigas vêm de lá: dá para voltar até 120 dias)
+  const primeiroDia = banco.ligado
+    ? somarDias(inicioDoDia(agora), -120)
+    : fechamentos.length > 0
+      ? inicioDoDia(Math.min(...fechamentos.map((conta) => conta.fechadoEm)))
+      : dia
+
+  // com o banco ligado, ao trocar de dia baixa as vendas daquele dia
+  const { ligado, carregarDia } = banco
+  useEffect(() => {
+    if (ligado && diasAtras > 1) carregarDia(dia)
+  }, [ligado, carregarDia, dia, diasAtras])
 
   // "de hoje", "de ontem" ou "do dia 02/12" (para os textos de apagar)
   const diaCurto = new Date(dia).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
@@ -303,9 +317,19 @@ export default function TelaAdmin({ fechamentos, cardapio, agora, onApagar }) {
         </>
       )}
 
-      <ConfigMaquininha />
+      <ConfigSenha
+        senha={senha}
+        onSalvar={(nova) => {
+          salvarSenha(nova)
+          setSenha(nova)
+        }}
+      />
+      <ConfigBanco banco={banco} senha={senha} dadosDesteCelular={dadosDesteCelular} />
+      <ConfigMaquininha senha={senha} />
 
-      <p className="dica">As vendas ficam salvas só neste celular.</p>
+      <p className="dica">
+        {banco.ligado ? 'As vendas ficam salvas no banco de dados.' : 'As vendas ficam salvas só neste celular.'}
+      </p>
     </main>
   )
 }

@@ -3,11 +3,10 @@ import { useSalvo } from '../hooks/useSalvo.js'
 import { CHAVE_MAQUININHA, chamarApi } from '../utils/maquininha.js'
 
 // Liga o app à maquininha Point do Mercado Pago (fica na aba Admin).
-// 1) digite a senha do app (a mesma SENHA_DO_APP da Vercel)
+// 1) a senha do app fica salva na seção "Senha do app"
 // 2) procure as maquininhas da sua conta  3) escolha qual o app vai usar
-export default function ConfigMaquininha() {
+export default function ConfigMaquininha({ senha }) {
   const [salva, setSalva] = useSalvo(CHAVE_MAQUININHA, null)
-  const [senha, setSenha] = useState(salva?.senha ?? '')
   const [lista, setLista] = useState(null)
   const [mensagem, setMensagem] = useState('')
   const [carregando, setCarregando] = useState(false)
@@ -75,16 +74,7 @@ export default function ConfigMaquininha() {
         </>
       )}
 
-      <label className="campo">
-        <span>Senha do app</span>
-        <input
-          type="password"
-          value={senha}
-          onChange={(evento) => setSenha(evento.target.value)}
-          autoComplete="off"
-          placeholder="A SENHA_DO_APP que você pôs na Vercel"
-        />
-      </label>
+      {!senha && <p className="admin-nota erro-texto">Primeiro salve a senha do app (lá em cima).</p>}
       <button type="button" className="botao-secundario" disabled={!senha || carregando} onClick={procurar}>
         {carregando ? 'Procurando…' : 'Procurar maquininhas'}
       </button>
@@ -104,7 +94,7 @@ export default function ConfigMaquininha() {
               type="button"
               className="botao-amarelo"
               onClick={() => {
-                setSalva({ terminalId: m.id, senha })
+                setSalva({ terminalId: m.id })
                 setMensagem('Maquininha ligada ao app!')
               }}
             >

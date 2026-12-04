@@ -7,6 +7,8 @@
 // - SENHA_DO_APP:    uma senha sua, para só o seu app usar estas funções
 // ─────────────────────────────────────────────────────────────
 
+import { conferirSenhaDoApp } from './_seguranca.js'
+
 const API = 'https://api.mercadopago.com'
 
 // Limpa o token: tira espaços, aspas e um "Bearer " colado sem querer
@@ -18,15 +20,12 @@ function tokenLimpo() {
     .trim()
 }
 
-// Confere a senha que o app mandou. Se estiver errada, já responde o erro.
+// Confere a senha que o app mandou e se a chave do Mercado Pago está certa.
+// Se algo estiver errado, já responde o erro.
 export function conferirSenha(req, res) {
-  const senhaCerta = process.env.SENHA_DO_APP
-  if (!process.env.MP_ACCESS_TOKEN || !senhaCerta) {
-    res.status(500).json({ erro: 'Falta configurar MP_ACCESS_TOKEN e SENHA_DO_APP na Vercel.' })
-    return false
-  }
-  if (req.headers['x-senha-do-app'] !== senhaCerta.trim()) {
-    res.status(401).json({ erro: 'Senha do app errada.' })
+  if (!conferirSenhaDoApp(req, res)) return false
+  if (!process.env.MP_ACCESS_TOKEN) {
+    res.status(500).json({ erro: 'Falta configurar o MP_ACCESS_TOKEN na Vercel.' })
     return false
   }
   // o Access Token de verdade começa com APP_USR- (produção) ou TEST- (teste)

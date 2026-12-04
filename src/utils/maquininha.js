@@ -4,8 +4,9 @@
 // da pasta /api (que rodam na Vercel e guardam a chave secreta).
 // ─────────────────────────────────────────────────────────────
 import { lerSalvo } from '../hooks/useSalvo.js'
+import { chamarApi, senhaSalva } from './servidor.js'
 
-export const CHAVE_MAQUININHA = 'pontocerto:maquininha' // { terminalId, senha }
+export const CHAVE_MAQUININHA = 'pontocerto:maquininha' // { terminalId }
 
 export const FORMAS = [
   { id: 'credito', nome: 'Crédito' },
@@ -21,22 +22,8 @@ export const NAO_PAGO = ['canceled', 'expired', 'failed', 'refunded']
 
 export function maquininhaSalva() {
   const salva = lerSalvo(CHAVE_MAQUININHA)
-  return salva?.terminalId && salva?.senha ? salva : null
+  return salva?.terminalId && senhaSalva() ? salva : null
 }
 
-// Chama uma função da pasta /api e devolve a resposta já em objeto
-export async function chamarApi(caminho, { metodo = 'GET', corpo, senha } = {}) {
-  let resposta
-  try {
-    resposta = await fetch(caminho, {
-      method: metodo,
-      headers: { 'Content-Type': 'application/json', 'X-Senha-Do-App': senha ?? maquininhaSalva()?.senha ?? '' },
-      body: corpo ? JSON.stringify(corpo) : undefined,
-    })
-  } catch {
-    throw new Error('Sem internet ou servidor fora do ar.')
-  }
-  const dados = await resposta.json().catch(() => ({}))
-  if (!resposta.ok) throw new Error(dados.erro ?? `Erro ${resposta.status}`)
-  return dados
-}
+// A conversa com o servidor fica em utils/servidor.js
+export { chamarApi }

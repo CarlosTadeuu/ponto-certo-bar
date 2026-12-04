@@ -19,6 +19,7 @@ import {
 import { ajustarMesas, criarMesasDeExemplo, criarMesasVazias } from './data/mesas.js'
 import { linhaNova } from './data/pedido.js'
 import { lerSalvo, useSalvo } from './hooks/useSalvo.js'
+import { useBanco } from './hooks/useBanco.js'
 import { useAgora } from './hooks/useAgora.js'
 import { arredondar, dinheiro, totalDoPedido } from './utils/dinheiro.js'
 import { horaAgora, mesmoDia } from './utils/tempo.js'
@@ -52,6 +53,10 @@ export default function App() {
   const [vendoCategorias, setVendoCategorias] = useState(false)
   const [aviso, setAviso] = useState(null) // { texto, id, acao? } — acao é o botão "Desfazer"
 
+  // Banco de dados: quando ligado, as mesas, o cardápio e as vendas
+  // ficam iguais em todos os celulares (veja hooks/useBanco.js)
+  const banco = useBanco({ mesas, setMesas, cardapio, setCardapio, categorias, setCategorias, fechamentos, setFechamentos })
+
   // ── 2. Valores calculados a partir do estado ──────────────────
   const ambiente = AMBIENTES.find((a) => a.id === aba)
   const ocupadasPorArea = Object.fromEntries(
@@ -62,9 +67,10 @@ export default function App() {
   const fechadoHoje = contasDeHoje.reduce((soma, conta) => soma + conta.total, 0)
 
   // O exemplo acaba sozinho quando todas as mesas forem fechadas
+  // (ou quando o celular liga no banco: aí as mesas são as de verdade)
   useEffect(() => {
-    if (exemplo && !algumaAberta) setExemplo(false)
-  }, [exemplo, algumaAberta, setExemplo])
+    if (exemplo && (!algumaAberta || banco.ligado)) setExemplo(false)
+  }, [exemplo, algumaAberta, banco.ligado, setExemplo])
 
   // O aviso (toast) some depois de alguns segundos.
   // Com botão (ex.: "Desfazer") ele fica mais tempo, para dar tempo de tocar.
@@ -77,27 +83,39 @@ export default function App() {
   const avisar = (texto, acao) => setAviso({ texto, acao, id: Date.now() })
 
   // ── 3. Ações das mesas ────────────────────────────────────────
-  // Muda só UMA mesa e mantém o resto igual
+  // Muda só UMA mesa e mantém o resto igual.
+  // "mudar" é uma função: recebe a mesa e devolve a mesa nova.
+  // Com o banco ligado, a MESMA função vai para o banco.
   function mudarMesa(area, id, mudar) {
     setMesas((atual) => ({
       ...atual,
       [area]: atual[area].map((mesa) => (mesa.id === id ? mudar(mesa) : mesa)),
     }))
+    banco.salvarMesa(area, id, mudar)
   }
 
   function adicionarProduto(produto) {
     const { area, id } = mesaAberta
     const nova = linhaNova(produto) // o "Prato do dia" já vem com o almoço de hoje
     mudarMesa(area, id, (mesa) => {
-      // se já tem esse item igualzinho (mesmo preço e desenho), só soma 1
+      // se já tem esse item igualzinho (mesmo nome, preço e desenho), só soma 1
       const igual = mesa.pedidos.find(
-        (l) => l.produtoId === nova.produtoId && l.preco === nova.preco && l.sprite === nova.sprite,
+        (l) => l.produtoId === nova.produtoId && l.nome === nova.nome && l.preco === nova.preco && l.sprite === nova.sprite,
       )
       const pedidos = igual
         ? mesa.pedidos.map((l) => (l === igual ? { ...l, qtd: l.qtd + 1 } : l))
         : [...mesa.pedidos, nova]
       return { ...mesa, pedidos, abertaEm: mesa.abertaEm ?? Date.now() }
     })
+  }
+
+  // Valor avulso: um item com descrição e preço escolhidos na hora
+  // (ex.: "meia porção de fritas", R$ 9,00)
+  function adicionarAvulso({ nome, preco }) {
+    const { area, id } = mesaAberta
+    const linha = { id: novoId('linha'), produtoId: 'avulso', nome, sprite: 'avulso', precoOriginal: preco, preco, qtd: 1 }
+    mudarMesa(area, id, (mesa) => ({ ...mesa, pedidos: [...mesa.pedidos, linha], abertaEm: mesa.abertaEm ?? Date.now() }))
+    avisar(`Adicionado: ${nome} · ${dinheiro(preco)}`)
   }
 
   function mudarQuantidade(linhaId, diferenca) {
@@ -150,7 +168,15 @@ export default function App() {
     }
     // guarda as últimas 2000 contas (mais de um mês de bar)
     setFechamentos((lista) => [...lista, conta].slice(-2000))
-    mudarMesa(area, id, (mesa) => ({ ...mesa, pedidos: [], abertaEm: null, pessoas: lugar.assentos.length }))
+    banco.salvarVendas([conta])
+    // tira da mesa só os itens que foram pagos (se o outro celular pôs
+    // um item novo nesse meio tempo, ele continua na mesa)
+    const pagos = new Set(mesa.pedidos.map((linha) => linha.id))
+    mudarMesa(area, id, (atual) => {
+      const restantes = atual.pedidos.filter((linha) => !pagos.has(linha.id))
+      if (restantes.length > 0) return { ...atual, pedidos: restantes }
+      return { ...atual, pedidos: [], abertaEm: null, pessoas: lugar.assentos.length }
+    })
     setMesaAberta(null)
     avisar(`${amb.tipo} ${id} ${amb.feminino ? 'fechada' : 'fechado'} · ${dinheiro(total)}`)
   }
@@ -169,28 +195,42 @@ export default function App() {
     const apagadas = fechamentos.filter((conta) => apagar.has(conta.id))
     if (apagadas.length === 0) return
     setFechamentos((lista) => lista.filter((conta) => !apagar.has(conta.id)))
+    banco.apagarVendas(apagadas)
     avisar(apagadas.length === 1 ? 'Venda apagada' : `${apagadas.length} vendas apagadas`, {
       rotulo: 'Desfazer',
       fazer() {
         setFechamentos((lista) =>
           [...lista.filter((conta) => !apagar.has(conta.id)), ...apagadas].sort((a, b) => a.fechadoEm - b.fechadoEm),
         )
+        banco.salvarVendas(apagadas)
         avisar(apagadas.length === 1 ? 'Venda de volta' : 'Vendas de volta')
       },
     })
   }
 
   // ── 5. Ações do cardápio ──────────────────────────────────────
+  // Igual ao mudarMesa: "mudar" recebe { cardapio, categorias } e devolve
+  // a versão nova. Com o banco ligado, a mesma função vai para o banco.
+  function mudarCardapio(mudar) {
+    const novo = mudar({ cardapio, categorias })
+    setCardapio(novo.cardapio)
+    setCategorias(novo.categorias)
+    banco.salvarCardapio(mudar)
+  }
+
   function salvarProduto(produto) {
-    setCardapio((lista) =>
-      lista.some((p) => p.id === produto.id) ? lista.map((p) => (p.id === produto.id ? produto : p)) : [...lista, produto],
-    )
+    mudarCardapio((dados) => ({
+      ...dados,
+      cardapio: dados.cardapio.some((p) => p.id === produto.id)
+        ? dados.cardapio.map((p) => (p.id === produto.id ? produto : p))
+        : [...dados.cardapio, produto],
+    }))
     setEditando(null)
     avisar(`Produto salvo: ${produto.nome}`)
   }
 
   function excluirProduto(produtoId) {
-    setCardapio((lista) => lista.filter((p) => p.id !== produtoId))
+    mudarCardapio((dados) => ({ ...dados, cardapio: dados.cardapio.filter((p) => p.id !== produtoId) }))
     setEditando(null)
     avisar('Produto excluído')
   }
@@ -201,7 +241,10 @@ export default function App() {
     const limpo = nome.trim()
     const erro = validarCategoria(limpo, categorias)
     if (erro) return erro
-    setCategorias((lista) => [...lista, limpo])
+    mudarCardapio((dados) => ({
+      ...dados,
+      categorias: dados.categorias.includes(limpo) ? dados.categorias : [...dados.categorias, limpo],
+    }))
     avisar(`Categoria criada: ${limpo}`)
     return ''
   }
@@ -210,27 +253,31 @@ export default function App() {
     const limpo = nomeNovo.trim()
     const erro = validarCategoria(limpo, categorias.filter((c) => c !== nomeAntigo))
     if (erro) return erro
-    setCategorias((lista) => lista.map((c) => (c === nomeAntigo ? limpo : c)))
     // os produtos guardam o nome da categoria, então eles mudam junto
-    setCardapio((lista) => lista.map((p) => (p.categoria === nomeAntigo ? { ...p, categoria: limpo } : p)))
+    mudarCardapio((dados) => ({
+      ...dados,
+      categorias: dados.categorias.map((c) => (c === nomeAntigo ? limpo : c)),
+      cardapio: dados.cardapio.map((p) => (p.categoria === nomeAntigo ? { ...p, categoria: limpo } : p)),
+    }))
     return ''
   }
 
   function excluirCategoria(nome) {
     if (cardapio.some((p) => p.categoria === nome)) return // só exclui categoria vazia
-    setCategorias((lista) => lista.filter((c) => c !== nome))
+    mudarCardapio((dados) => ({ ...dados, categorias: dados.categorias.filter((c) => c !== nome) }))
     avisar(`Categoria excluída: ${nome}`)
   }
 
   // direcao: -1 sobe, +1 desce
   function moverCategoria(nome, direcao) {
-    setCategorias((lista) => {
+    mudarCardapio((dados) => {
+      const lista = dados.categorias
       const de = lista.indexOf(nome)
       const para = de + direcao
-      if (de < 0 || para < 0 || para >= lista.length) return lista
+      if (de < 0 || para < 0 || para >= lista.length) return dados
       const nova = [...lista]
       ;[nova[de], nova[para]] = [nova[para], nova[de]]
-      return nova
+      return { ...dados, categorias: nova }
     })
   }
 
@@ -266,10 +313,19 @@ export default function App() {
   // ── 8. O que aparece na tela ──────────────────────────────────
   return (
     <div className="app">
-      <Cabecalho marcador={marcador} hora={horaAgora(agora)} selo={selo} />
+      <Cabecalho marcador={marcador} hora={horaAgora(agora)} selo={selo} sync={banco.ligado ? banco.estado : null} />
 
       {aba === 'admin' && (
-        <TelaAdmin fechamentos={fechamentos} cardapio={cardapio} agora={agora} onApagar={apagarVendas} />
+        <TelaAdmin
+          fechamentos={fechamentos}
+          cardapio={cardapio}
+          agora={agora}
+          onApagar={apagarVendas}
+          banco={banco}
+          // o que vai para o banco se este for o primeiro celular a conectar
+          // (mesas de exemplo não vão: o banco começa com as mesas livres)
+          dadosDesteCelular={() => ({ mesas: exemplo ? criarMesasVazias() : mesas, cardapio, categorias, fechamentos })}
+        />
       )}
 
       {aba === 'cardapio' && (
@@ -318,6 +374,7 @@ export default function App() {
           categorias={categorias}
           agora={agora}
           onAdicionar={adicionarProduto}
+          onAvulso={adicionarAvulso}
           onQuantidade={mudarQuantidade}
           onPreco={mudarPreco}
           onPessoas={mudarPessoas}
