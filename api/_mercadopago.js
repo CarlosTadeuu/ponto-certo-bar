@@ -37,6 +37,13 @@ export function conferirSenha(req, res) {
     })
     return false
   }
+  // a Public Key também começa com APP_USR-, mas parece um código em 5 blocos
+  if (/^(APP_USR|TEST)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) {
+    res.status(500).json({
+      erro: 'O MP_ACCESS_TOKEN na Vercel é a Public Key. Copie o Access Token (o mais comprido) no lugar dela.',
+    })
+    return false
+  }
   return true
 }
 
