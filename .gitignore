@@ -1,3 +1,8 @@
 node_modules
 dist
 .DS_Store
+
+# chaves e configurações locais: nunca vão para o GitHub
+.env
+.env.*
+.vercel
