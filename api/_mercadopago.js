@@ -9,6 +9,15 @@
 
 const API = 'https://api.mercadopago.com'
 
+// Limpa o token: tira espaços, aspas e um "Bearer " colado sem querer
+function tokenLimpo() {
+  return (process.env.MP_ACCESS_TOKEN ?? '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/^Bearer\s+/i, '')
+    .trim()
+}
+
 // Confere a senha que o app mandou. Se estiver errada, já responde o erro.
 export function conferirSenha(req, res) {
   const senhaCerta = process.env.SENHA_DO_APP
@@ -16,8 +25,16 @@ export function conferirSenha(req, res) {
     res.status(500).json({ erro: 'Falta configurar MP_ACCESS_TOKEN e SENHA_DO_APP na Vercel.' })
     return false
   }
-  if (req.headers['x-senha-do-app'] !== senhaCerta) {
+  if (req.headers['x-senha-do-app'] !== senhaCerta.trim()) {
     res.status(401).json({ erro: 'Senha do app errada.' })
+    return false
+  }
+  // o Access Token de verdade começa com APP_USR- (produção) ou TEST- (teste)
+  const token = tokenLimpo()
+  if (!/^(APP_USR|TEST)-/.test(token)) {
+    res.status(500).json({
+      erro: `O MP_ACCESS_TOKEN na Vercel não parece um Access Token: ele deve começar com APP_USR- (o seu começa com "${token.slice(0, 4)}…").`,
+    })
     return false
   }
   return true
@@ -26,7 +43,7 @@ export function conferirSenha(req, res) {
 // Faz um pedido para a API do Mercado Pago com a chave secreta
 export async function chamarMercadoPago(caminho, { metodo = 'GET', corpo, chaveUnica } = {}) {
   const cabecalhos = {
-    Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}`,
+    Authorization: `Bearer ${tokenLimpo()}`,
     'Content-Type': 'application/json',
   }
   // a "chave única" evita cobrar duas vezes se o pedido for repetido
