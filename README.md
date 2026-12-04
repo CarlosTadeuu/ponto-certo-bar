@@ -7,7 +7,7 @@ O bar aparece visto de cima, em pixel art (no estilo Habbo), com as três áreas
 Toque numa mesa para abrir o pedido. Quando a mesa tem pedido, os clientes
 aparecem sentados e as comidas e bebidas aparecem em cima dela.
 
-🔗 **App no ar:** _link da Vercel_
+🔗 **App no ar:** [ponto-certo-bar.vercel.app](https://ponto-certo-bar.vercel.app)
 
 > Feito com React 19 + Vite. Sem back-end: tudo fica salvo no próprio celular.
 
