@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Cabecalho from './components/Cabecalho.jsx'
 import Navegacao, { ABAS } from './components/Navegacao.jsx'
 import Cena from './components/Cena.jsx'
@@ -16,15 +16,17 @@ import {
   juntarCategoriasAntigas,
   validarCategoria,
 } from './data/cardapio.js'
-import { ajustarMesas, criarMesasDeExemplo, criarMesasVazias } from './data/mesas.js'
+import { PESSOAS_AO_ABRIR, ajustarMesas, criarMesasDeExemplo, criarMesasVazias } from './data/mesas.js'
 import { linhaNova } from './data/pedido.js'
 import { lerSalvo, useSalvo } from './hooks/useSalvo.js'
 import { useBanco } from './hooks/useBanco.js'
 import { useAgora } from './hooks/useAgora.js'
 import { arredondar, dinheiro, totalDoPedido } from './utils/dinheiro.js'
-import { horaAgora, mesmoDia } from './utils/tempo.js'
+import { horaAgora, inicioDoDia, mesmoDia, somarDias } from './utils/tempo.js'
+import { vendidosPorProduto } from './data/vendas.js'
 import { novoId } from './utils/id.js'
 
+const CHAVE_MESAS_COM_1_PESSOA = 'pontocerto:mesas-com-1-pessoa'
 const ehLista = (padrao) => (valor) => (Array.isArray(valor) ? valor : padrao)
 const ehListaDeTextos = (padrao) => (valor) =>
   Array.isArray(valor) && valor.length > 0 && valor.every((item) => typeof item === 'string') ? valor : padrao
@@ -66,6 +68,15 @@ export default function App() {
   const contasDeHoje = fechamentos.filter((conta) => mesmoDia(conta.fechadoEm, agora))
   const fechadoHoje = contasDeHoje.reduce((soma, conta) => soma + conta.total, 0)
 
+  // Quanto cada produto vendeu nos últimos 7 dias (hoje e os 6 dias antes).
+  // É a mesma semana que o banco baixa, então os dois celulares veem os mesmos "Mais vendidos".
+  // useMemo: só refaz a conta quando chega venda nova ou muda o dia.
+  const inicioDaSemana = inicioDoDia(somarDias(agora, -6))
+  const vendidosNaSemana = useMemo(
+    () => vendidosPorProduto(fechamentos.filter((conta) => new Date(conta.fechadoEm).getTime() >= inicioDaSemana)),
+    [fechamentos, inicioDaSemana],
+  )
+
   // O exemplo acaba sozinho quando todas as mesas forem fechadas
   // (ou quando o celular liga no banco: aí as mesas são as de verdade)
   useEffect(() => {
@@ -79,6 +90,27 @@ export default function App() {
     const timer = setTimeout(() => setAviso(null), aviso.acao ? 6000 : 2600)
     return () => clearTimeout(timer)
   }, [aviso])
+
+  // Uma vez só em cada celular (dez/2026): a mesa passou a começar com 1 pessoa.
+  // As mesas que já estavam livres guardavam o número antigo (o de cadeiras),
+  // então aqui elas voltam para 1. Mesa com pedido não muda.
+  useEffect(() => {
+    if (lerSalvo(CHAVE_MESAS_COM_1_PESSOA)) return
+    for (const area of Object.keys(mesas)) {
+      for (const mesa of mesas[area]) {
+        if (mesa.pedidos.length === 0 && mesa.pessoas !== PESSOAS_AO_ABRIR) {
+          // a mesma conta vai para o banco: lá ela também só mexe se a mesa estiver livre
+          mudarMesa(area, mesa.id, (m) => (m.pedidos.length === 0 ? { ...m, pessoas: PESSOAS_AO_ABRIR } : m))
+        }
+      }
+    }
+    try {
+      localStorage.setItem(CHAVE_MESAS_COM_1_PESSOA, 'true')
+    } catch {
+      // sem acesso ao localStorage: tenta de novo na próxima vez
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- roda só quando o app abre
+  }, [])
 
   const avisar = (texto, acao) => setAviso({ texto, acao, id: Date.now() })
 
@@ -144,7 +176,6 @@ export default function App() {
   function pagar({ total, taxa, forma, cobrancaId }) {
     const { area, id } = mesaAberta
     const amb = AMBIENTES.find((a) => a.id === area)
-    const lugar = amb.lugares.find((l) => l.id === id)
     const mesa = mesas[area].find((m) => m.id === id)
     // a conta fechada guarda os itens: é assim que a tela Admin sabe o que mais vendeu
     const itens = mesa.pedidos.map((linha) => ({
@@ -175,7 +206,7 @@ export default function App() {
     mudarMesa(area, id, (atual) => {
       const restantes = atual.pedidos.filter((linha) => !pagos.has(linha.id))
       if (restantes.length > 0) return { ...atual, pedidos: restantes }
-      return { ...atual, pedidos: [], abertaEm: null, pessoas: lugar.assentos.length }
+      return { ...atual, pedidos: [], abertaEm: null, pessoas: PESSOAS_AO_ABRIR }
     })
     setMesaAberta(null)
     avisar(`${amb.tipo} ${id} ${amb.feminino ? 'fechada' : 'fechado'} · ${dinheiro(total)}`)
@@ -372,6 +403,7 @@ export default function App() {
           mesa={mesaDaJanela}
           cardapio={cardapio}
           categorias={categorias}
+          vendidos={vendidosNaSemana}
           agora={agora}
           onAdicionar={adicionarProduto}
           onAvulso={adicionarAvulso}

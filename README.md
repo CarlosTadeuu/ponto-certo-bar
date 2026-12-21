@@ -66,13 +66,18 @@ O que mudou do Figma para o app:
 
 ## O que o app faz
 
-- **Mesas:** abrir pedido, somar e tirar itens, mudar o número de pessoas,
+- **Mesas:** abrir pedido (a mesa começa com 1 pessoa), somar e tirar itens, mudar o número de pessoas,
   mudar o preço de um item, **½** (meia porção) e **valor avulso**
   (ex.: "meia porção de fritas", R$ 9,00).
 - **Busca:** na mesa e no cardápio, digite o começo das palavras, sem acento mesmo
   ("pao" acha Pão de Queijo, "coca 2" acha Coca-Cola 2L, "ks" acha os KS). O mais
   parecido aparece primeiro: quem tem a palavra no nome vem antes de quem só tem
-  na descrição ou na categoria.
+  na descrição ou na categoria. Na mesa, entre os parecidos, o mais vendido vem antes.
+- **Mais vendidos:** em **Adicionar itens** (na opção **Todos**), os 6 produtos
+  que mais saíram nos últimos 7 dias aparecem em cima, em **★ Mais vendidos**.
+  Os outros vêm logo abaixo, em **Todos os produtos**, sem repetir. A conta usa as
+  vendas que os dois celulares já têm (a mesma semana que o banco baixa) e deixa
+  o valor avulso de fora.
 - **Fechar conta:** serviço de 10%, divisão entre pessoas e a forma de
   pagamento: **Crédito, Débito, Pix ou Dinheiro**.
 - **Maquininha:** crédito, débito e Pix vão sozinhos para a Point Smart

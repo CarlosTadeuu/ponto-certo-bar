@@ -946,6 +946,29 @@ button:disabled {
   gap: 8px;
 }
 
+/* títulos das grades: "★ Mais vendidos" e "Todos os produtos" */
+.grade-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 -4px;
+  font: 700 11px/1.4 var(--fonte);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--bege);
+}
+
+.grade-titulo-destaque {
+  color: var(--amarelo);
+}
+
+.grade-titulo-detalhe {
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: none;
+  color: var(--suave);
+}
+
 .produto-toque {
   position: relative;
   width: 100%;

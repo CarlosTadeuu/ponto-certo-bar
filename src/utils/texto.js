@@ -39,12 +39,14 @@ export function combinaComBusca(produto, busca) {
 }
 
 // Os produtos que combinam com a busca, do mais parecido para o menos parecido.
-// Se dois tiverem a mesma nota, vale a ordem do cardápio.
-export function buscarProdutos(produtos, busca) {
+// Se dois tiverem a mesma nota, vem antes o que mais vendeu ("vendidos": id → quantidade)
+// e, depois, vale a ordem do cardápio.
+export function buscarProdutos(produtos, busca, vendidos = new Map()) {
+  const qtd = (produto) => vendidos.get(produto.id) ?? 0
   return produtos
     .map((produto, posicao) => ({ produto, posicao, nota: notaDaBusca(produto, busca) }))
     .filter((item) => item.nota !== null)
-    .sort((a, b) => a.nota - b.nota || a.posicao - b.posicao)
+    .sort((a, b) => a.nota - b.nota || qtd(b.produto) - qtd(a.produto) || a.posicao - b.posicao)
     .map((item) => item.produto)
 }
 

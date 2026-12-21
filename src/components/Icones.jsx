@@ -8,6 +8,15 @@ export function IconeFechar() {
   )
 }
 
+// Estrela dos "Mais vendidos"
+export function IconeEstrela() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 1.5l2 4.3 4.7.5-3.5 3.2 1 4.6L8 11.8 3.8 14.1l1-4.6L1.3 6.3 6 5.8z" fill="currentColor" />
+    </svg>
+  )
+}
+
 export function IconeLupa() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">

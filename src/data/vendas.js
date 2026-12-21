@@ -53,6 +53,29 @@ export function maisVendidos(contas) {
   )
 }
 
+// Quantas unidades de cada produto do cardápio saíram nessas contas: Map(id do produto → quantidade).
+// O "valor avulso" fica de fora, porque ele não é um produto do cardápio.
+export function vendidosPorProduto(contas) {
+  const vendidos = new Map()
+  for (const conta of contas) {
+    for (const item of conta.itens ?? []) {
+      if (!item.produtoId || item.produtoId === 'avulso') continue
+      vendidos.set(item.produtoId, (vendidos.get(item.produtoId) ?? 0) + item.qtd)
+    }
+  }
+  return vendidos
+}
+
+// Os produtos do cardápio que mais saíram, do mais vendido para o menos (no máximo "quantos").
+// Produto que não vendeu nada não entra. Empate: vale a ordem do cardápio.
+export function destaquesDoCardapio(cardapio, vendidos, quantos = 6) {
+  const qtd = (produto) => vendidos.get(produto.id) ?? 0
+  return cardapio
+    .filter((produto) => qtd(produto) > 0)
+    .sort((a, b) => qtd(b) - qtd(a) || cardapio.indexOf(a) - cardapio.indexOf(b))
+    .slice(0, quantos)
+}
+
 // Quanto entrou em cada forma de pagamento (crédito, débito, pix, dinheiro).
 // Contas antigas, sem forma, entram em "Não informado".
 export function totaisPorForma(contas, formas) {

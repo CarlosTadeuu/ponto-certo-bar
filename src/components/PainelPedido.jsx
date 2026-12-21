@@ -6,8 +6,9 @@ import CampoDinheiro from './CampoDinheiro.jsx'
 import ImagemProduto from './ImagemProduto.jsx'
 import FiltroCategorias from './FiltroCategorias.jsx'
 import CampoBusca from './CampoBusca.jsx'
-import { IconeDesfazer } from './Icones.jsx'
+import { IconeDesfazer, IconeEstrela } from './Icones.jsx'
 import { categoriasParaFiltro } from '../data/cardapio.js'
+import { destaquesDoCardapio } from '../data/vendas.js'
 import { almocoDoDia } from '../data/almoco.js'
 import { PRATO_DO_DIA } from '../data/sprites.js'
 import { arredondar, dinheiro, metade, quantidadeDeItens, totalDoPedido } from '../utils/dinheiro.js'
@@ -22,6 +23,7 @@ export default function PainelPedido({
   mesa,
   cardapio,
   categorias,
+  vendidos, // quanto cada produto vendeu na semana (para os "Mais vendidos")
   agora,
   onAdicionar,
   onAvulso,
@@ -251,6 +253,7 @@ export default function PainelPedido({
             <EscolherProdutos
               cardapio={cardapio}
               categorias={categorias}
+              vendidos={vendidos}
               pedidos={mesa.pedidos}
               agora={agora}
               onAdicionar={onAdicionar}
@@ -358,7 +361,11 @@ function ValorAvulso({ onAdicionar }) {
 
 // Grade com os produtos do cardápio: cada toque soma 1 no pedido.
 // Dá para achar o produto pela categoria OU digitando o nome na busca.
-function EscolherProdutos({ cardapio, categorias, pedidos, agora, onAdicionar, onAvulso }) {
+// Em "Todos", os que mais venderam na semana aparecem em cima, em "Mais vendidos".
+const SEM_VENDAS = new Map()
+const QUANTOS_DESTAQUES = 6 // 6 cabe certinho em 2 ou 3 colunas
+
+function EscolherProdutos({ cardapio, categorias, vendidos = SEM_VENDAS, pedidos, agora, onAdicionar, onAvulso }) {
   const [categoria, setCategoria] = useState('Todos')
   const [busca, setBusca] = useState('')
   // na mesa só aparecem as categorias que têm produto
@@ -366,10 +373,15 @@ function EscolherProdutos({ cardapio, categorias, pedidos, agora, onAdicionar, o
   const ativa = opcoes.includes(categoria) ? categoria : 'Todos'
   const buscando = busca.trim() !== ''
 
+  // os destaques só aparecem em "Todos" e sem busca
+  const destaques = !buscando && ativa === 'Todos' ? destaquesDoCardapio(cardapio, vendidos, QUANTOS_DESTAQUES) : []
+  const ehDestaque = new Set(destaques.map((produto) => produto.id))
+
   // buscando: procura no cardápio inteiro. Sem busca: usa a categoria escolhida.
   let lista = cardapio
-  if (buscando) lista = buscarProdutos(cardapio, busca) // o mais parecido vem primeiro
+  if (buscando) lista = buscarProdutos(cardapio, busca, vendidos) // o mais parecido (e mais vendido) vem primeiro
   else if (ativa !== 'Todos') lista = cardapio.filter((produto) => produto.categoria === ativa)
+  else lista = cardapio.filter((produto) => !ehDestaque.has(produto.id)) // sem repetir os destaques
 
   function escolherCategoria(nome) {
     setCategoria(nome)
@@ -379,6 +391,11 @@ function EscolherProdutos({ cardapio, categorias, pedidos, agora, onAdicionar, o
   if (cardapio.length === 0) {
     return <p className="texto-suave">O cardápio está vazio. Cadastre produtos na aba Cardápio.</p>
   }
+
+  // o mesmo botão de produto serve para as duas grades
+  const botao = (produto) => (
+    <BotaoProduto key={produto.id} produto={produto} pedidos={pedidos} agora={agora} onAdicionar={onAdicionar} />
+  )
 
   return (
     <div className="escolher-produtos">
@@ -395,42 +412,57 @@ function EscolherProdutos({ cardapio, categorias, pedidos, agora, onAdicionar, o
         </p>
       )}
 
-      <ul className="grade-produtos">
-        {lista.map((produto) => {
-          const noPedido = pedidos.filter((l) => l.produtoId === produto.id).reduce((soma, l) => soma + l.qtd, 0)
-          return (
-            <li key={produto.id}>
-              <button
-                type="button"
-                className="produto-toque"
-                aria-label={`Adicionar ${produto.nome}, ${dinheiro(produto.preco)}${noPedido ? `, já tem ${noPedido}` : ''}`}
-                onClick={() => onAdicionar(produto)}
-              >
-                <span className="produto-imagem">
-                  <ImagemProduto foto={produto.foto} sprite={produto.sprite} tamanho={32} />
-                </span>
-                <span className="produto-nome">{produto.nome}</span>
-                {produto.sprite === PRATO_DO_DIA && <span className="produto-hoje">Hoje: {almocoDoDia(agora).nome}</span>}
-                {produto.preco > 0 ? (
-                  <span className="produto-preco">{dinheiro(produto.preco)}</span>
-                ) : (
-                  <span className="produto-preco sem-preco">Sem preço</span>
-                )}
-                {noPedido > 0 ? (
-                  <span key={noPedido} className="produto-qtd">
-                    {noPedido}
-                  </span>
-                ) : (
-                  <span className="produto-mais" aria-hidden="true">
-                    +
-                  </span>
-                )}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+      {destaques.length > 0 && (
+        <>
+          <h3 className="grade-titulo grade-titulo-destaque">
+            <IconeEstrela />
+            Mais vendidos
+            <span className="grade-titulo-detalhe">· últimos 7 dias</span>
+          </h3>
+          <ul className="grade-produtos" aria-label="Mais vendidos">
+            {destaques.map(botao)}
+          </ul>
+          <h3 className="grade-titulo">Todos os produtos</h3>
+        </>
+      )}
+
+      <ul className="grade-produtos">{lista.map(botao)}</ul>
     </div>
+  )
+}
+
+// Um produto da grade: foto, nome, preço e quantos já tem na mesa
+function BotaoProduto({ produto, pedidos, agora, onAdicionar }) {
+  const noPedido = pedidos.filter((l) => l.produtoId === produto.id).reduce((soma, l) => soma + l.qtd, 0)
+  return (
+    <li>
+      <button
+        type="button"
+        className="produto-toque"
+        aria-label={`Adicionar ${produto.nome}, ${dinheiro(produto.preco)}${noPedido ? `, já tem ${noPedido}` : ''}`}
+        onClick={() => onAdicionar(produto)}
+      >
+        <span className="produto-imagem">
+          <ImagemProduto foto={produto.foto} sprite={produto.sprite} tamanho={32} />
+        </span>
+        <span className="produto-nome">{produto.nome}</span>
+        {produto.sprite === PRATO_DO_DIA && <span className="produto-hoje">Hoje: {almocoDoDia(agora).nome}</span>}
+        {produto.preco > 0 ? (
+          <span className="produto-preco">{dinheiro(produto.preco)}</span>
+        ) : (
+          <span className="produto-preco sem-preco">Sem preço</span>
+        )}
+        {noPedido > 0 ? (
+          <span key={noPedido} className="produto-qtd">
+            {noPedido}
+          </span>
+        ) : (
+          <span className="produto-mais" aria-hidden="true">
+            +
+          </span>
+        )}
+      </button>
+    </li>
   )
 }
 

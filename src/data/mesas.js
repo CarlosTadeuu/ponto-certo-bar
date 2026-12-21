@@ -2,9 +2,12 @@ import { CARDAPIO_INICIAL } from './cardapio.js'
 import { LUGARES } from './lugares.js'
 import { linhaNova } from './pedido.js'
 
+// Toda mesa começa com 1 pessoa (no "Pessoas" da mesa dá para aumentar).
+export const PESSOAS_AO_ABRIR = 1
+
 // Uma mesa guarda: os itens pedidos, quantas pessoas e a hora que abriu.
 export function mesaVazia(lugar) {
-  return { id: lugar.id, pedidos: [], pessoas: lugar.assentos.length, abertaEm: null }
+  return { id: lugar.id, pedidos: [], pessoas: PESSOAS_AO_ABRIR, abertaEm: null }
 }
 
 export function criarMesasVazias() {
@@ -40,15 +43,15 @@ function linhaDeExemplo(produtoId, qtd) {
 export function criarMesasDeExemplo() {
   const agora = Date.now()
   const mesas = criarMesasVazias()
-  const abrir = (area, id, pedidos, minutosAtras) => {
+  const abrir = (area, id, pessoas, pedidos, minutosAtras) => {
     mesas[area] = mesas[area].map((mesa) =>
-      mesa.id === id ? { ...mesa, pedidos, abertaEm: agora - minutosAtras * 60000 } : mesa,
+      mesa.id === id ? { ...mesa, pessoas, pedidos, abertaEm: agora - minutosAtras * 60000 } : mesa,
     )
   }
-  abrir('externa', 1, [linhaDeExemplo('brahma-600', 3), linhaDeExemplo('contra-file-fritas', 1)], 42)
-  abrir('externa', 4, [linhaDeExemplo('prato-do-dia', 2), linhaDeExemplo('refri-lata', 2)], 15)
-  abrir('interna', 2, [linhaDeExemplo('brahma-300', 4), linhaDeExemplo('figado-acebolado', 1)], 68)
-  abrir('balcao', 1, [linhaDeExemplo('brahma-600', 1), linhaDeExemplo('dose-51', 2)], 9)
-  abrir('balcao', 3, [linhaDeExemplo('caldo-feijao', 1), linhaDeExemplo('long-neck', 1)], 3)
+  abrir('externa', 1, 3, [linhaDeExemplo('brahma-600', 3), linhaDeExemplo('contra-file-fritas', 1)], 42)
+  abrir('externa', 4, 2, [linhaDeExemplo('prato-do-dia', 2), linhaDeExemplo('refri-lata', 2)], 15)
+  abrir('interna', 2, 4, [linhaDeExemplo('brahma-300', 4), linhaDeExemplo('figado-acebolado', 1)], 68)
+  abrir('balcao', 1, 1, [linhaDeExemplo('brahma-600', 1), linhaDeExemplo('dose-51', 2)], 9)
+  abrir('balcao', 3, 1, [linhaDeExemplo('caldo-feijao', 1), linhaDeExemplo('long-neck', 1)], 3)
   return mesas
 }
