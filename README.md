@@ -69,7 +69,7 @@ O que mudou do Figma para o app:
 - **Mesas:** abrir pedido, somar e tirar itens, mudar o número de pessoas,
   mudar o preço de um item, **½** (meia porção) e **valor avulso**
   (ex.: "meia porção de fritas", R$ 9,00).
-- **Busca:** na mesa, digite parte do nome, sem acento mesmo
+- **Busca:** na mesa e no cardápio, digite parte do nome, sem acento mesmo
   ("pao" acha Pão de Queijo, "coca 2" acha Coca-Cola 2L).
 - **Fechar conta:** serviço de 10%, divisão entre pessoas e a forma de
   pagamento: **Crédito, Débito, Pix ou Dinheiro**.
@@ -78,7 +78,9 @@ O que mudou do Figma para o app:
 - **Cardápio:** os 80 produtos do bar em 6 categorias (Cervejas, Doses e drinks,
   Sem álcool, Porções, Pratos e caldos, Café e lanches). Dá para criar
   categorias, trocar foto, nome e preço. Produto sem preço aparece com o aviso
-  **"Sem preço"**.
+  **"Sem preço"**. No topo ficam a **busca** e o botão **+ Novo produto**, e essa
+  barra acompanha a rolagem da lista. Se a busca não achar nada, dá para
+  cadastrar o produto ali mesmo, com o nome já preenchido.
 - **Preço estilo banco:** os números entram pela direita (1 → 0,01 → 0,10 → 1,00).
 - **Admin:** total vendido no dia, média por conta, vendas por área e por forma
   de pagamento, os 5 mais vendidos (e "ver todos"), cada conta item por item,
@@ -97,7 +99,9 @@ O que mudou do Figma para o app:
 3. **Fechar a conta:** **Fechar conta** → serviço e divisão (se precisar) →
    forma de pagamento → **Cobrar na maquininha** (ou **Confirmar pagamento**
    no dinheiro).
-4. **Ver o caixa:** aba **Admin**.
+4. **Mudar um preço:** aba **Cardápio** → digite o nome na busca → toque no
+   produto → novo preço → **Salvar produto**.
+5. **Ver o caixa:** aba **Admin**.
 
 A bolinha ao lado da hora mostra o banco de dados:
 🟢 sincronizado · 🟡 enviando · 🔴 sem internet (as mudanças esperam e vão quando a internet voltar).
@@ -298,7 +302,8 @@ src/
 │   ├── ResumoArea.jsx       embaixo do desenho: total em aberto e mesas ocupadas
 │   ├── Navegacao.jsx        barra de baixo (Externa, Interna, Balcão, Cardápio, Admin)
 │   ├── PainelPedido.jsx     janela da mesa: pedido, busca, valor avulso, fechar conta
-│   ├── TelaCardapio.jsx     tela 04 do Figma (lista de produtos)
+│   ├── TelaCardapio.jsx     tela 04 do Figma (busca, + Novo produto e a lista)
+│   ├── CampoBusca.jsx       campo de busca (usado na mesa e no cardápio)
 │   ├── EditorProduto.jsx    formulário de novo produto / editar produto
 │   ├── GerenciarCategorias.jsx  criar, renomear, ordenar e excluir categorias
 │   ├── TelaAdmin.jsx        tela 05: vendas do dia, mais vendidos e apagar vendas

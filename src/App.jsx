@@ -333,7 +333,7 @@ export default function App() {
           cardapio={cardapio}
           categorias={categorias}
           agora={agora}
-          onNovo={(categoria) => setEditando({ produto: null, categoria })}
+          onNovo={(categoria, nome) => setEditando({ produto: null, categoria, nome })}
           onEditar={(produto) => setEditando({ produto })}
           onCategorias={() => setVendoCategorias(true)}
         />
@@ -387,6 +387,7 @@ export default function App() {
         <EditorProduto
           produto={editando.produto}
           categoriaInicial={editando.categoria}
+          nomeInicial={editando.nome}
           categorias={categorias}
           numero={editando.produto ? String(cardapio.indexOf(editando.produto) + 1).padStart(2, '0') : null}
           onCriarCategoria={criarCategoria}

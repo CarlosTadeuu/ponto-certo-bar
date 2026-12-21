@@ -5,13 +5,14 @@ import CampoPreco from './CampoPreco.jsx'
 import CampoDinheiro from './CampoDinheiro.jsx'
 import ImagemProduto from './ImagemProduto.jsx'
 import FiltroCategorias from './FiltroCategorias.jsx'
-import { IconeDesfazer, IconeFechar, IconeLupa } from './Icones.jsx'
+import CampoBusca from './CampoBusca.jsx'
+import { IconeDesfazer } from './Icones.jsx'
 import { categoriasParaFiltro } from '../data/cardapio.js'
 import { almocoDoDia } from '../data/almoco.js'
 import { PRATO_DO_DIA } from '../data/sprites.js'
 import { arredondar, dinheiro, metade, quantidadeDeItens, totalDoPedido } from '../utils/dinheiro.js'
 import { haQuantoTempo } from '../utils/tempo.js'
-import { combinaComBusca } from '../utils/texto.js'
+import { combinaComBusca, resultadoDaBusca } from '../utils/texto.js'
 import { FORMAS, NAO_PAGO, PAGO, chamarApi, maquininhaSalva } from '../utils/maquininha.js'
 
 // Janela da mesa: o pedido, o cardápio para adicionar e o fechamento da conta
@@ -383,33 +384,14 @@ function EscolherProdutos({ cardapio, categorias, pedidos, agora, onAdicionar, o
     <div className="escolher-produtos">
       <ValorAvulso onAdicionar={onAvulso} />
 
-      <div className="busca">
-        <IconeLupa />
-        <input
-          type="search"
-          value={busca}
-          onChange={(evento) => setBusca(evento.target.value)}
-          onKeyDown={(evento) => evento.key === 'Enter' && evento.currentTarget.blur()}
-          placeholder="Buscar: brahma, 51, fritas…"
-          aria-label="Buscar produto"
-          enterKeyHint="search"
-          autoComplete="off"
-        />
-        {buscando && (
-          <button type="button" className="busca-limpar" aria-label="Limpar busca" onClick={() => setBusca('')}>
-            <IconeFechar />
-          </button>
-        )}
-      </div>
+      <CampoBusca valor={busca} onMudar={setBusca} placeholder="Buscar: brahma, 51, fritas…" />
 
       {/* enquanto busca, nenhuma categoria fica marcada */}
       <FiltroCategorias categorias={opcoes} ativa={buscando ? null : ativa} onEscolher={escolherCategoria} quebrar />
 
       {buscando && (
         <p className="busca-resultado" aria-live="polite">
-          {lista.length === 0
-            ? `Nada encontrado para “${busca.trim()}”.`
-            : `${lista.length} ${lista.length === 1 ? 'produto' : 'produtos'} para “${busca.trim()}”`}
+          {resultadoDaBusca(lista.length, busca)}
         </p>
       )}
 

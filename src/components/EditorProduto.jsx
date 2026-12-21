@@ -13,6 +13,7 @@ import { novoId } from '../utils/id.js'
 export default function EditorProduto({
   produto,
   categoriaInicial,
+  nomeInicial, // vem preenchido quando o produto é criado a partir da busca
   categorias,
   numero,
   onCriarCategoria,
@@ -21,7 +22,7 @@ export default function EditorProduto({
   onFechar,
 }) {
   const novo = !produto
-  const [nome, setNome] = useState(produto?.nome ?? '')
+  const [nome, setNome] = useState(produto?.nome ?? nomeInicial ?? '')
   const [descricao, setDescricao] = useState(produto?.descricao ?? '')
   const [precoCentavos, setPrecoCentavos] = useState(produto ? Math.round(produto.preco * 100) : 0)
   const [categoria, setCategoria] = useState(produto?.categoria ?? categoriaInicial ?? categorias[0])

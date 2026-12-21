@@ -12,3 +12,15 @@ export function combinaComBusca(produto, busca) {
   const onde = semAcento(`${produto.nome} ${produto.descricao ?? ''} ${produto.categoria}`)
   return palavras.every((palavra) => onde.includes(palavra))
 }
+
+// Frase que aparece embaixo da busca: "3 produtos para “brahma”"
+export function resultadoDaBusca(quantidade, busca) {
+  const termo = busca.trim()
+  if (quantidade === 0) return `Nada encontrado para “${termo}”.`
+  return `${quantidade} ${quantidade === 1 ? 'produto' : 'produtos'} para “${termo}”`
+}
+
+// "heineken 600" → "Heineken 600" (só a primeira letra vira maiúscula)
+export function primeiraMaiuscula(texto) {
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
