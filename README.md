@@ -336,7 +336,8 @@ src/
 └── utils/
     ├── servidor.js          chama as funções /api (sempre com a senha do app)
     ├── maquininha.js        formas de pagamento e cobrança na maquininha
-    ├── texto.js             busca sem acento
+    ├── texto.js             busca sem acento (o mais parecido primeiro)
+    ├── teclado.js           botões que funcionam no 1º toque com o teclado aberto
     └── ...                  dinheiro, tempo, foto e id
 ```
 

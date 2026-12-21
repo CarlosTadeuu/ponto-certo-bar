@@ -9,6 +9,7 @@ import CampoBusca from './CampoBusca.jsx'
 import { IconeDesfazer, IconeEstrela } from './Icones.jsx'
 import { categoriasParaFiltro } from '../data/cardapio.js'
 import { destaquesDoCardapio } from '../data/vendas.js'
+import { fecharTeclado, naoTirarFoco } from '../utils/teclado.js'
 import { almocoDoDia } from '../data/almoco.js'
 import { PRATO_DO_DIA } from '../data/sprites.js'
 import { arredondar, dinheiro, metade, quantidadeDeItens, totalDoPedido } from '../utils/dinheiro.js'
@@ -386,6 +387,7 @@ function EscolherProdutos({ cardapio, categorias, vendidos = SEM_VENDAS, pedidos
   function escolherCategoria(nome) {
     setCategoria(nome)
     setBusca('') // tocar numa categoria limpa a busca
+    fecharTeclado()
   }
 
   if (cardapio.length === 0) {
@@ -440,7 +442,12 @@ function BotaoProduto({ produto, pedidos, agora, onAdicionar }) {
         type="button"
         className="produto-toque"
         aria-label={`Adicionar ${produto.nome}, ${dinheiro(produto.preco)}${noPedido ? `, já tem ${noPedido}` : ''}`}
-        onClick={() => onAdicionar(produto)}
+        // com o teclado aberto na busca: o toque já adiciona, e só depois o teclado fecha
+        onMouseDown={naoTirarFoco}
+        onClick={() => {
+          onAdicionar(produto)
+          fecharTeclado()
+        }}
       >
         <span className="produto-imagem">
           <ImagemProduto foto={produto.foto} sprite={produto.sprite} tamanho={32} />

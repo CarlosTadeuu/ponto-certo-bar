@@ -7,6 +7,7 @@ import { almocoDoDia } from '../data/almoco.js'
 import { PRATO_DO_DIA } from '../data/sprites.js'
 import { dinheiro } from '../utils/dinheiro.js'
 import { buscarProdutos, primeiraMaiuscula, resultadoDaBusca } from '../utils/texto.js'
+import { fecharTeclado, naoTirarFoco } from '../utils/teclado.js'
 
 // Tela 04 do Figma: lista de produtos com foto, nome e preço.
 // No topo fica a barra "Buscar + Novo produto", que acompanha a rolagem da lista.
@@ -34,10 +35,12 @@ export default function TelaCardapio({ cardapio, categorias, agora, onNovo, onEd
   function escolherCategoria(nome) {
     setCategoria(nome)
     setBusca('') // tocar numa categoria limpa a busca
+    fecharTeclado()
   }
 
   // com uma categoria escolhida, o produto novo já nasce nela
   function novoProduto(nome = '') {
+    fecharTeclado() // fecha antes de abrir a janela, senão ela devolve o foco para a busca ao fechar
     onNovo(buscando || ativa === 'Todos' ? null : ativa, nome)
   }
 
@@ -55,7 +58,13 @@ export default function TelaCardapio({ cardapio, categorias, agora, onNovo, onEd
       <section className="cardapio-produtos" ref={areaDosProdutos} aria-label="Seus produtos">
         <div className="cardapio-barra">
           <CampoBusca valor={busca} onMudar={setBusca} placeholder="Buscar produto…" />
-          <button type="button" className="botao-amarelo cardapio-novo" aria-label="Novo produto" onClick={() => novoProduto()}>
+          <button
+            type="button"
+            className="botao-amarelo cardapio-novo"
+            aria-label="Novo produto"
+            onMouseDown={naoTirarFoco} // funciona no 1º toque, mesmo com o teclado aberto
+            onClick={() => novoProduto()}
+          >
             {/* em celular bem estreito, o "produto" some e fica só "+ Novo" */}
             +  Novo<span className="cardapio-novo-resto"> produto</span>
           </button>
@@ -63,7 +72,15 @@ export default function TelaCardapio({ cardapio, categorias, agora, onNovo, onEd
 
         {/* enquanto busca, nenhuma categoria fica marcada */}
         <FiltroCategorias categorias={opcoes} ativa={buscando ? null : ativa} onEscolher={escolherCategoria} quebrar>
-          <button type="button" className="chip chip-acao" onClick={onCategorias}>
+          <button
+            type="button"
+            className="chip chip-acao"
+            onMouseDown={naoTirarFoco}
+            onClick={() => {
+              fecharTeclado()
+              onCategorias()
+            }}
+          >
             + Nova categoria
           </button>
         </FiltroCategorias>
@@ -92,6 +109,7 @@ export default function TelaCardapio({ cardapio, categorias, agora, onNovo, onEd
             <button
               type="button"
               className="botao-amarelo botao-quebra"
+              onMouseDown={naoTirarFoco}
               onClick={() => novoProduto(primeiraMaiuscula(busca.trim()))}
             >
               +  Cadastrar “{primeiraMaiuscula(busca.trim())}”
@@ -112,7 +130,15 @@ export default function TelaCardapio({ cardapio, categorias, agora, onNovo, onEd
               const numero = String(cardapio.indexOf(produto) + 1).padStart(2, '0')
               return (
                 <li key={produto.id}>
-                  <button type="button" className="cartao-produto" onClick={() => onEditar(produto)}>
+                  <button
+                    type="button"
+                    className="cartao-produto"
+                    onMouseDown={naoTirarFoco} // funciona no 1º toque, mesmo com o teclado aberto
+                    onClick={() => {
+                      fecharTeclado() // fecha antes de abrir a janela de editar
+                      onEditar(produto)
+                    }}
+                  >
                     <span className="cartao-foto">
                       <ImagemProduto foto={produto.foto} sprite={produto.sprite} tamanho={56} />
                     </span>
