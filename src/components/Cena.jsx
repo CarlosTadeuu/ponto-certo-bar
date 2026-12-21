@@ -3,6 +3,8 @@ import { PESSOAS, SPRITES, ESTILOS_PESSOA } from '../data/sprites.js'
 import { LARGURA_CENA, ALTURA_CENA } from '../data/lugares.js'
 import { almocoDoDia } from '../data/almoco.js'
 import { dinheiro, dinheiroCurto, totalDoPedido } from '../utils/dinheiro.js'
+import { IconeCartao } from './Icones.jsx'
+import { chaveDaMesa } from '../hooks/useCobrancas.js'
 
 // Converte pixels da imagem (393 x 520) em porcentagem,
 // assim os botões acompanham a imagem em qualquer tamanho de tela.
@@ -12,7 +14,8 @@ const porcentoY = (y) => `${(y / ALTURA_CENA) * 100}%`
 // A cena tem 2 camadas:
 // 1) um <svg> com o desenho do Figma + placa, clientes e comidas em pixel art
 // 2) botões invisíveis em cima de cada mesa, com a plaquinha do número
-export default function Cena({ ambiente, mesas, mesaAberta, agora, onAbrirMesa }) {
+// naMaquininha: chaves das mesas com cobrança esperando na maquininha ("externa:3")
+export default function Cena({ ambiente, mesas, naMaquininha = new Set(), mesaAberta, agora, onAbrirMesa }) {
   const almoco = almocoDoDia(agora)
   const descricao = ambiente.placa
     ? `Desenho da área ${ambiente.nome.toLowerCase()} visto de cima. Na placa: almoço do dia, ${almoco.nome}`
@@ -46,6 +49,7 @@ export default function Cena({ ambiente, mesas, mesaAberta, agora, onAbrirMesa }
           ambiente={ambiente}
           lugar={lugar}
           mesa={mesas.find((m) => m.id === lugar.id)}
+          cobrando={naMaquininha.has(chaveDaMesa(ambiente.id, lugar.id))}
           selecionada={mesaAberta === lugar.id}
           onAbrir={() => onAbrirMesa(lugar.id)}
         />
@@ -84,7 +88,7 @@ function PlacaDoDia({ placa, almoco }) {
   )
 }
 
-function BotaoMesa({ ambiente, lugar, mesa, selecionada, onAbrir }) {
+function BotaoMesa({ ambiente, lugar, mesa, cobrando, selecionada, onAbrir }) {
   const [x, y, largura, altura] = lugar.area
   const ocupada = mesa.pedidos.length > 0
   const [ex, ey] = !ocupada && lugar.etiquetaLivre ? lugar.etiquetaLivre : lugar.etiqueta
@@ -97,7 +101,11 @@ function BotaoMesa({ ambiente, lugar, mesa, selecionada, onAbrir }) {
       type="button"
       className={classes}
       style={{ left: porcentoX(x), top: porcentoY(y), width: porcentoX(largura), height: porcentoY(altura) }}
-      aria-label={ocupada ? `${nome}, ${ambiente.feminino ? 'ocupada' : 'ocupado'}, ${dinheiro(total)}` : `${nome}, livre`}
+      aria-label={
+        ocupada
+          ? `${nome}, ${ambiente.feminino ? 'ocupada' : 'ocupado'}, ${dinheiro(total)}${cobrando ? ', cobrando na maquininha' : ''}`
+          : `${nome}, livre`
+      }
       onClick={onAbrir}
     >
       <span
@@ -105,6 +113,7 @@ function BotaoMesa({ ambiente, lugar, mesa, selecionada, onAbrir }) {
         style={{ left: `${((ex - x) / largura) * 100}%`, top: `${((ey - y) / altura) * 100}%` }}
       >
         <span className="etiqueta-numero">{lugar.id}</span>
+        {cobrando && <IconeCartao />}
         {ocupada && <span className="etiqueta-valor">{dinheiroCurto(total)}</span>}
       </span>
     </button>

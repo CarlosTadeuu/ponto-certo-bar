@@ -24,6 +24,8 @@ import { useAgora } from './hooks/useAgora.js'
 import { arredondar, dinheiro, totalDoPedido } from './utils/dinheiro.js'
 import { horaAgora, inicioDoDia, mesmoDia, somarDias } from './utils/tempo.js'
 import { vendidosPorProduto } from './data/vendas.js'
+import { chaveDaMesa, useCobrancas } from './hooks/useCobrancas.js'
+import { nomeDaForma } from './utils/maquininha.js'
 import { novoId } from './utils/id.js'
 
 const CHAVE_MESAS_COM_1_PESSOA = 'pontocerto:mesas-com-1-pessoa'
@@ -58,6 +60,18 @@ export default function App() {
   // Banco de dados: quando ligado, as mesas, o cardápio e as vendas
   // ficam iguais em todos os celulares (veja hooks/useBanco.js)
   const banco = useBanco({ mesas, setMesas, cardapio, setCardapio, categorias, setCategorias, fechamentos, setFechamentos })
+
+  // O "caixa": espera os pagamentos da maquininha, mesmo com a janela da mesa fechada
+  const caixa = useCobrancas({
+    aoPagar: (c) =>
+      pagar({ area: c.area, lugar: c.lugar, linhas: c.linhas, total: c.total, taxa: c.taxa, forma: c.forma, cobrancaId: c.id }),
+    aoFalhar: (c, mensagem) =>
+      avisar(`${c.nome}: ${mensagem}`, { rotulo: 'Abrir', fazer: () => setMesaAberta({ area: c.area, id: c.lugar }) }),
+  })
+  // mesas com cobrança indo ou esperando na maquininha (para o mapa mostrar)
+  const naMaquininha = new Set(
+    caixa.cobrancas.filter((c) => c.fase === 'enviando' || c.fase === 'esperando').map((c) => c.chave),
+  )
 
   // ── 2. Valores calculados a partir do estado ──────────────────
   const ambiente = AMBIENTES.find((a) => a.id === aba)
@@ -173,12 +187,13 @@ export default function App() {
     mudarMesa(area, id, (mesa) => ({ ...mesa, pessoas: Math.min(12, Math.max(1, mesa.pessoas + diferenca)) }))
   }
 
-  function pagar({ total, taxa, forma, cobrancaId }) {
-    const { area, id } = mesaAberta
+  // Fecha a conta de uma mesa. Recebe a mesa (area + lugar) porque a maquininha pode
+  // terminar de cobrar quando você já está em outra mesa.
+  // linhas = os itens que foram pagos (na maquininha: como estavam na hora de cobrar)
+  function pagar({ area, lugar, linhas, total, taxa, forma, cobrancaId }) {
     const amb = AMBIENTES.find((a) => a.id === area)
-    const mesa = mesas[area].find((m) => m.id === id)
     // a conta fechada guarda os itens: é assim que a tela Admin sabe o que mais vendeu
-    const itens = mesa.pedidos.map((linha) => ({
+    const itens = linhas.map((linha) => ({
       produtoId: linha.produtoId,
       nome: linha.nome,
       sprite: linha.sprite,
@@ -186,9 +201,10 @@ export default function App() {
       qtd: linha.qtd,
     }))
     const conta = {
-      id: novoId('conta'),
+      // com cobrança, o id vem dela: a mesma cobrança nunca vira duas vendas
+      id: cobrancaId ? `conta-${String(cobrancaId).replace(/[^\w-]/g, '')}`.slice(0, 80) : novoId('conta'),
       area,
-      lugar: id,
+      lugar,
       itens,
       subtotal: arredondar(totalDoPedido(itens)),
       taxa: arredondar(taxa),
@@ -198,18 +214,22 @@ export default function App() {
       fechadoEm: Date.now(),
     }
     // guarda as últimas 2000 contas (mais de um mês de bar)
-    setFechamentos((lista) => [...lista, conta].slice(-2000))
+    setFechamentos((lista) => (lista.some((c) => c.id === conta.id) ? lista : [...lista, conta].slice(-2000)))
     banco.salvarVendas([conta])
-    // tira da mesa só os itens que foram pagos (se o outro celular pôs
-    // um item novo nesse meio tempo, ele continua na mesa)
-    const pagos = new Set(mesa.pedidos.map((linha) => linha.id))
-    mudarMesa(area, id, (atual) => {
-      const restantes = atual.pedidos.filter((linha) => !pagos.has(linha.id))
+    // Tira da mesa só o que foi pago. O que entrou depois da cobrança
+    // (ou que o outro celular pôs nesse meio tempo) continua na mesa.
+    const pagas = new Map(linhas.map((linha) => [linha.id, linha.qtd]))
+    mudarMesa(area, lugar, (atual) => {
+      const restantes = atual.pedidos
+        .map((linha) => (pagas.has(linha.id) ? { ...linha, qtd: linha.qtd - pagas.get(linha.id) } : linha))
+        .filter((linha) => linha.qtd > 0)
       if (restantes.length > 0) return { ...atual, pedidos: restantes }
       return { ...atual, pedidos: [], abertaEm: null, pessoas: PESSOAS_AO_ABRIR }
     })
-    setMesaAberta(null)
-    avisar(`${amb.tipo} ${id} ${amb.feminino ? 'fechada' : 'fechado'} · ${dinheiro(total)}`)
+    // fecha a janela só se ela for desta mesa (você pode estar atendendo outra)
+    setMesaAberta((aberta) => (aberta?.area === area && aberta?.id === lugar ? null : aberta))
+    const como = forma ? ` · ${nomeDaForma(forma)}` : ''
+    avisar(`${amb.tipo} ${lugar} ${amb.feminino ? 'fechada' : 'fechado'} · ${dinheiro(total)}${como}`)
   }
 
   function zerarExemplo() {
@@ -375,6 +395,7 @@ export default function App() {
           <Cena
             ambiente={ambiente}
             mesas={mesas[ambiente.id]}
+            naMaquininha={naMaquininha}
             mesaAberta={mesaAberta?.area === ambiente.id ? mesaAberta.id : null}
             agora={agora}
             onAbrirMesa={(id) => setMesaAberta({ area: ambiente.id, id })}
@@ -382,6 +403,7 @@ export default function App() {
           <ResumoArea
             ambiente={ambiente}
             mesas={mesas[ambiente.id]}
+            naMaquininha={naMaquininha}
             agora={agora}
             fechadoHoje={fechadoHoje}
             contasHoje={contasDeHoje.length}
@@ -410,7 +432,11 @@ export default function App() {
           onQuantidade={mudarQuantidade}
           onPreco={mudarPreco}
           onPessoas={mudarPessoas}
-          onPagar={pagar}
+          onPagar={(dados) => pagar({ area: mesaAberta.area, lugar: mesaAberta.id, ...dados })}
+          cobranca={caixa.cobrancas.find((c) => c.chave === chaveDaMesa(mesaAberta.area, mesaAberta.id))}
+          onCobrar={(dados) => caixa.cobrar({ area: mesaAberta.area, lugar: mesaAberta.id, ...dados })}
+          onCancelarCobranca={() => caixa.cancelar(chaveDaMesa(mesaAberta.area, mesaAberta.id))}
+          onEsquecerCobranca={() => caixa.esquecer(chaveDaMesa(mesaAberta.area, mesaAberta.id))}
           onFechar={() => setMesaAberta(null)}
         />
       )}

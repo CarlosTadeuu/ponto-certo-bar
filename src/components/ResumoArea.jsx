@@ -1,11 +1,14 @@
 import { dinheiro, quantidadeDeItens, totalDoPedido } from '../utils/dinheiro.js'
 import { tempoDesde } from '../utils/tempo.js'
+import { IconeCartao } from './Icones.jsx'
+import { chaveDaMesa } from '../hooks/useCobrancas.js'
 
 // Fica no lugar da "Apresentação" do Figma: em vez da descrição,
 // mostra o que importa no salão agora.
 export default function ResumoArea({
   ambiente,
   mesas,
+  naMaquininha = new Set(), // mesas com cobrança esperando na maquininha
   agora,
   fechadoHoje,
   contasHoje,
@@ -45,7 +48,13 @@ export default function ResumoArea({
                     {ambiente.tipo} {mesa.id}
                   </span>
                   <span className="chip-mesa-valor">{dinheiro(totalDoPedido(mesa.pedidos))}</span>
-                  <span className="chip-mesa-tempo">{tempoDesde(mesa.abertaEm, agora)}</span>
+                  {naMaquininha.has(chaveDaMesa(ambiente.id, mesa.id)) ? (
+                    <span className="chip-mesa-tempo chip-mesa-cobrando">
+                      <IconeCartao /> na maquininha
+                    </span>
+                  ) : (
+                    <span className="chip-mesa-tempo">{tempoDesde(mesa.abertaEm, agora)}</span>
+                  )}
                 </button>
               </li>
             ))}

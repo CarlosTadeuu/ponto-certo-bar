@@ -8,6 +8,16 @@ export function IconeFechar() {
   )
 }
 
+// Cartão: mesa com cobrança esperando na maquininha
+export function IconeCartao() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="1.5" y="3.5" width="13" height="9" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M1.5 6.75h13" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  )
+}
+
 // Estrela dos "Mais vendidos"
 export function IconeEstrela() {
   return (

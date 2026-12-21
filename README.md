@@ -82,6 +82,9 @@ O que mudou do Figma para o app:
   pagamento: **Crédito, Débito, Pix ou Dinheiro**.
 - **Maquininha:** crédito, débito e Pix vão sozinhos para a Point Smart
   (no Pix ela mesma mostra o QR Code) e a conta fecha quando o cliente paga.
+  Dá para sair da janela e atender outra mesa enquanto isso: o app continua
+  esperando o pagamento e fecha a mesa certa. No mapa, a mesa que está sendo
+  cobrada mostra um cartãozinho e, no resumo, "na maquininha".
 - **Cardápio:** os 80 produtos do bar em 6 categorias (Cervejas, Doses e drinks,
   Sem álcool, Porções, Pratos e caldos, Café e lanches). Dá para criar
   categorias, trocar foto, nome e preço. Produto sem preço aparece com o aviso
@@ -105,7 +108,8 @@ O que mudou do Figma para o app:
    meia porção ou toque no preço para trocar o valor.
 3. **Fechar a conta:** **Fechar conta** → serviço e divisão (se precisar) →
    forma de pagamento → **Cobrar na maquininha** (ou **Confirmar pagamento**
-   no dinheiro).
+   no dinheiro). Enquanto o cliente paga, pode fechar a janela e ir para outra
+   mesa.
 4. **Mudar um preço:** aba **Cardápio** → digite o nome na busca → toque no
    produto → novo preço → **Salvar produto**.
 5. **Ver o caixa:** aba **Admin**.
@@ -332,7 +336,8 @@ src/
 ├── hooks/
 │   ├── useSalvo.js          igual ao useState, mas salva no navegador
 │   ├── useAgora.js          relógio que se atualiza sozinho
-│   └── useBanco.js          sincronização com o banco (fila, conflitos, sem internet)
+│   ├── useBanco.js          sincronização com o banco (fila, conflitos, sem internet)
+│   └── useCobrancas.js      o "caixa": espera os pagamentos da maquininha, mesmo fora da mesa
 └── utils/
     ├── servidor.js          chama as funções /api (sempre com a senha do app)
     ├── maquininha.js        formas de pagamento e cobrança na maquininha

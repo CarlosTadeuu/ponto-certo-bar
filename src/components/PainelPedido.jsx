@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Folha from './Folha.jsx'
 import Contador from './Contador.jsx'
 import CampoPreco from './CampoPreco.jsx'
@@ -15,7 +15,7 @@ import { PRATO_DO_DIA } from '../data/sprites.js'
 import { arredondar, dinheiro, metade, quantidadeDeItens, totalDoPedido } from '../utils/dinheiro.js'
 import { haQuantoTempo } from '../utils/tempo.js'
 import { buscarProdutos, resultadoDaBusca } from '../utils/texto.js'
-import { FORMAS, NAO_PAGO, PAGO, chamarApi, maquininhaSalva } from '../utils/maquininha.js'
+import { FORMAS, maquininhaSalva } from '../utils/maquininha.js'
 
 // Janela da mesa: o pedido, o cardápio para adicionar e o fechamento da conta
 export default function PainelPedido({
@@ -32,15 +32,21 @@ export default function PainelPedido({
   onPreco,
   onPessoas,
   onPagar,
+  // A cobrança na maquininha desta mesa. Quem cuida dela é o "caixa" do App
+  // (hooks/useCobrancas.js): esta janela só mostra e dá os comandos.
+  // undefined | { fase: 'enviando' | 'esperando' | 'erro', forma, total, taxa, linhas, mensagem }
+  cobranca,
+  onCobrar,
+  onCancelarCobranca,
+  onEsquecerCobranca,
   onFechar,
 }) {
+  // se a mesa já tem cobrança, a janela abre direto no "Fechar conta", do jeito que ficou
   const [vista, setVista] = useState(mesa.pedidos.length > 0 ? 'pedido' : 'cardapio')
-  const [fechandoConta, setFechandoConta] = useState(false)
-  const [servico, setServico] = useState(false)
+  const [fechandoConta, setFechandoConta] = useState(Boolean(cobranca))
+  const [servico, setServico] = useState(cobranca ? cobranca.taxa > 0 : false)
   const [dividirPor, setDividirPor] = useState(mesa.pessoas)
-  const [forma, setForma] = useState(null) // 'credito' | 'debito' | 'pix' | 'dinheiro'
-  // cobrança na maquininha: null | { fase: 'enviando' | 'esperando' | 'erro', id?, mensagem? }
-  const [cobranca, setCobranca] = useState(null)
+  const [forma, setForma] = useState(cobranca?.forma ?? null) // 'credito' | 'debito' | 'pix' | 'dinheiro'
 
   const ocupada = mesa.pedidos.length > 0
   const itens = quantidadeDeItens(mesa.pedidos)
@@ -53,54 +59,24 @@ export default function PainelPedido({
   const maquininha = maquininhaSalva()
   const vaiNaMaquininha = forma !== null && forma !== 'dinheiro' && maquininha !== null
   const esperando = cobranca?.fase === 'enviando' || cobranca?.fase === 'esperando'
+  const deuErro = cobranca?.fase === 'erro'
 
-  const fecharComo = (cobrancaId) => onPagar({ total: totalFinal, taxa, forma, cobrancaId })
-
-  // 1. manda a cobrança para a maquininha
-  async function cobrar() {
-    setCobranca({ fase: 'enviando' })
-    try {
-      const resposta = await chamarApi('/api/cobrar', {
-        metodo: 'POST',
-        corpo: {
-          terminalId: maquininha.terminalId,
-          valor: arredondar(totalFinal),
-          forma,
-          referencia: `${ambiente.id}-${lugar.id}-${Date.now()}`,
-        },
-      })
-      setCobranca({ fase: 'esperando', id: resposta.id })
-    } catch (erro) {
-      setCobranca({ fase: 'erro', mensagem: erro.message })
-    }
+  // fechar sem a maquininha (dinheiro ou "recebi de outro jeito"): paga o que está na mesa agora
+  function fecharComo() {
+    if (deuErro) onEsquecerCobranca()
+    onPagar({ linhas: mesa.pedidos, total: totalFinal, taxa, forma })
   }
 
-  // 2. enquanto espera, pergunta a cada 2,5 segundos se o cliente já pagou
-  useEffect(() => {
-    if (cobranca?.fase !== 'esperando') return
-    const id = cobranca.id
-    const timer = setInterval(async () => {
-      try {
-        const { status } = await chamarApi(`/api/cobranca?id=${id}`)
-        if (status === PAGO) {
-          clearInterval(timer)
-          onPagar({ total: totalFinal, taxa, forma, cobrancaId: id })
-        } else if (NAO_PAGO.includes(status)) {
-          clearInterval(timer)
-          setCobranca({ fase: 'erro', mensagem: 'O pagamento não foi feito na maquininha.' })
-        }
-      } catch {
-        // internet falhou um instante: tenta de novo na próxima volta
-      }
-    }, 2500)
-    return () => clearInterval(timer)
-  }, [cobranca, forma, onPagar, taxa, totalFinal])
-
-  // 3. desiste da cobrança (ela some da maquininha)
-  async function cancelarCobranca() {
-    const id = cobranca?.id
-    setCobranca(null)
-    if (id) await chamarApi(`/api/cobranca?id=${id}&acao=cancelar`, { metodo: 'POST' }).catch(() => {})
+  // manda para a maquininha o que está na mesa agora (e pode sair daqui: o caixa espera)
+  function cobrar() {
+    onCobrar({
+      nome,
+      forma,
+      total: arredondar(totalFinal),
+      taxa: arredondar(taxa),
+      linhas: mesa.pedidos,
+      terminalId: maquininha.terminalId,
+    })
   }
 
   let botaoPrincipal
@@ -119,12 +95,12 @@ export default function PainelPedido({
   } else if (vaiNaMaquininha) {
     botaoPrincipal = (
       <button type="button" className="botao-principal" onClick={cobrar}>
-        {cobranca?.fase === 'erro' ? 'Cobrar de novo' : 'Cobrar na maquininha'}
+        {deuErro ? 'Cobrar de novo' : 'Cobrar na maquininha'}
       </button>
     )
   } else {
     botaoPrincipal = (
-      <button type="button" className="botao-principal" onClick={() => fecharComo()}>
+      <button type="button" className="botao-principal" onClick={fecharComo}>
         Confirmar pagamento
       </button>
     )
@@ -133,7 +109,7 @@ export default function PainelPedido({
   const rodape = fechandoConta ? (
     <div className="rodape-botoes">
       {esperando ? (
-        <button type="button" className="botao-secundario" onClick={cancelarCobranca}>
+        <button type="button" className="botao-secundario" onClick={onCancelarCobranca}>
           Cancelar cobrança
         </button>
       ) : (
@@ -142,7 +118,7 @@ export default function PainelPedido({
           className="botao-secundario"
           onClick={() => {
             setFechandoConta(false)
-            setCobranca(null)
+            if (deuErro) onEsquecerCobranca()
           }}
         >
           Voltar
@@ -179,10 +155,11 @@ export default function PainelPedido({
     >
       {fechandoConta ? (
         <FecharConta
-          itens={itens}
-          subtotal={subtotal}
-          taxa={taxa}
-          total={totalFinal}
+          // enquanto a maquininha cobra, mostra o que foi mandado para ela
+          itens={esperando ? quantidadeDeItens(cobranca.linhas) : itens}
+          subtotal={esperando ? totalDoPedido(cobranca.linhas) : subtotal}
+          taxa={esperando ? cobranca.taxa : taxa}
+          total={esperando ? cobranca.total : totalFinal}
           servico={servico}
           onServico={setServico}
           dividirPor={dividirPor}
@@ -190,12 +167,13 @@ export default function PainelPedido({
           forma={forma}
           onForma={(nova) => {
             setForma(nova)
-            setCobranca(null)
+            if (deuErro) onEsquecerCobranca()
           }}
           travado={esperando}
           temMaquininha={maquininha !== null}
           cobranca={cobranca}
-          onConfirmarSemMaquininha={() => fecharComo()}
+          mudouDepois={esperando && totalDoPedido(mesa.pedidos) !== totalDoPedido(cobranca.linhas)}
+          onConfirmarSemMaquininha={fecharComo}
         />
       ) : (
         <>
@@ -488,6 +466,7 @@ function FecharConta({
   travado,
   temMaquininha,
   cobranca,
+  mudouDepois, // pediram mais coisa depois que a cobrança foi para a maquininha
   onConfirmarSemMaquininha,
 }) {
   return (
@@ -559,10 +538,14 @@ function FecharConta({
         <div className={cobranca.fase === 'erro' ? 'aviso-cobranca erro' : 'aviso-cobranca'} role="status">
           {cobranca.fase === 'enviando' && <p>Mandando {dinheiro(total)} para a maquininha…</p>}
           {cobranca.fase === 'esperando' && (
-            <p>
-              Cobrança na maquininha. Se ela não aparecer sozinha, toque em <strong>Cobrar</strong> na tela da
-              maquininha. A conta fecha sozinha quando o cliente pagar.
-            </p>
+            <>
+              <p>
+                Cobrança na maquininha. Se ela não aparecer sozinha, toque em <strong>Cobrar</strong> na tela da
+                maquininha. A conta fecha sozinha quando o cliente pagar.
+              </p>
+              <p>Pode fechar esta janela e atender outra mesa: o app continua esperando o pagamento.</p>
+              {mudouDepois && <p>O que foi pedido depois da cobrança continua na mesa.</p>}
+            </>
           )}
           {cobranca.fase === 'erro' && (
             <>

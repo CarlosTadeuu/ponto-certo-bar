@@ -338,6 +338,15 @@ button:disabled {
   color: var(--suave);
 }
 
+/* mesa com cobrança esperando na maquininha */
+.chip-mesa-cobrando {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--amarelo);
+}
+
 .resumo-rodape {
   display: flex;
   align-items: center;
