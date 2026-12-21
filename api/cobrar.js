@@ -22,7 +22,8 @@ export default async function handler(req, res) {
       expiration_time: 'PT5M', // a cobrança some da maquininha em 5 minutos
       transactions: { payments: [{ amount: Number(valor).toFixed(2) }] }, // "24.50"
       config: {
-        point: { terminal_id: terminalId, print_on_terminal: 'no_ticket' },
+        // seller_ticket: a maquininha imprime o comprovante (no Modo app, a outra opção é no_ticket, que não imprime)
+        point: { terminal_id: terminalId, print_on_terminal: 'seller_ticket' },
         payment_method: { default_type: TIPO[forma] },
       },
       description: 'Ponto Certo Bar',
