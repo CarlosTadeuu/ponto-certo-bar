@@ -69,8 +69,10 @@ O que mudou do Figma para o app:
 - **Mesas:** abrir pedido, somar e tirar itens, mudar o número de pessoas,
   mudar o preço de um item, **½** (meia porção) e **valor avulso**
   (ex.: "meia porção de fritas", R$ 9,00).
-- **Busca:** na mesa e no cardápio, digite parte do nome, sem acento mesmo
-  ("pao" acha Pão de Queijo, "coca 2" acha Coca-Cola 2L).
+- **Busca:** na mesa e no cardápio, digite o começo das palavras, sem acento mesmo
+  ("pao" acha Pão de Queijo, "coca 2" acha Coca-Cola 2L, "ks" acha os KS). O mais
+  parecido aparece primeiro: quem tem a palavra no nome vem antes de quem só tem
+  na descrição ou na categoria.
 - **Fechar conta:** serviço de 10%, divisão entre pessoas e a forma de
   pagamento: **Crédito, Débito, Pix ou Dinheiro**.
 - **Maquininha:** crédito, débito e Pix vão sozinhos para a Point Smart

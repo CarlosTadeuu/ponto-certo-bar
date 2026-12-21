@@ -12,7 +12,7 @@ import { almocoDoDia } from '../data/almoco.js'
 import { PRATO_DO_DIA } from '../data/sprites.js'
 import { arredondar, dinheiro, metade, quantidadeDeItens, totalDoPedido } from '../utils/dinheiro.js'
 import { haQuantoTempo } from '../utils/tempo.js'
-import { combinaComBusca, resultadoDaBusca } from '../utils/texto.js'
+import { buscarProdutos, resultadoDaBusca } from '../utils/texto.js'
 import { FORMAS, NAO_PAGO, PAGO, chamarApi, maquininhaSalva } from '../utils/maquininha.js'
 
 // Janela da mesa: o pedido, o cardápio para adicionar e o fechamento da conta
@@ -368,7 +368,7 @@ function EscolherProdutos({ cardapio, categorias, pedidos, agora, onAdicionar, o
 
   // buscando: procura no cardápio inteiro. Sem busca: usa a categoria escolhida.
   let lista = cardapio
-  if (buscando) lista = cardapio.filter((produto) => combinaComBusca(produto, busca))
+  if (buscando) lista = buscarProdutos(cardapio, busca) // o mais parecido vem primeiro
   else if (ativa !== 'Todos') lista = cardapio.filter((produto) => produto.categoria === ativa)
 
   function escolherCategoria(nome) {

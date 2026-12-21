@@ -6,7 +6,7 @@ import { categoriasParaFiltro } from '../data/cardapio.js'
 import { almocoDoDia } from '../data/almoco.js'
 import { PRATO_DO_DIA } from '../data/sprites.js'
 import { dinheiro } from '../utils/dinheiro.js'
-import { combinaComBusca, primeiraMaiuscula, resultadoDaBusca } from '../utils/texto.js'
+import { buscarProdutos, primeiraMaiuscula, resultadoDaBusca } from '../utils/texto.js'
 
 // Tela 04 do Figma: lista de produtos com foto, nome e preço.
 // No topo fica a barra "Buscar + Novo produto", que acompanha a rolagem da lista.
@@ -20,7 +20,7 @@ export default function TelaCardapio({ cardapio, categorias, agora, onNovo, onEd
 
   // buscando: procura no cardápio inteiro. Sem busca: usa a categoria escolhida.
   let lista = cardapio
-  if (buscando) lista = cardapio.filter((produto) => combinaComBusca(produto, busca))
+  if (buscando) lista = buscarProdutos(cardapio, busca) // o mais parecido vem primeiro
   else if (ativa !== 'Todos') lista = cardapio.filter((produto) => produto.categoria === ativa)
 
   // Se você rolou a lista (a barra está grudada no topo) e a busca ou a categoria muda,
